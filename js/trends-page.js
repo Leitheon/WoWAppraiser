@@ -14,6 +14,8 @@ const dayName = (t) => (t == null ? 'Now' : new Date(t * 1000).toLocaleDateStrin
 
 function change(pct) {
   if (pct == null) return el('span', { className: 'none', textContent: '\u2013', title: 'No price that day' });
+  // +52,700% is unreadable: from ten times the old price, say so instead
+  if (pct >= 900) return el('span', { className: 'money', title: `+${Math.round(pct).toLocaleString()}%` }, el('span', { className: 'up', textContent: '\u25b2', ariaHidden: 'true' }), ` \u00d7${Math.round(pct / 100 + 1).toLocaleString()}`);
   const r = Math.abs(pct) < 10 ? Math.round(pct * 10) / 10 : Math.round(pct);
   const [cls, mark] = r > 0 ? ['up', '\u25b2'] : r < 0 ? ['down', '\u25bc'] : ['', ''];
   return el('span', { className: 'money' }, el('span', { className: cls, textContent: mark, ariaHidden: 'true' }), ` ${r > 0 ? '+' : r < 0 ? '\u2212' : ''}${Math.abs(r).toLocaleString()}%`);
@@ -76,7 +78,7 @@ export async function openTrends(which) {
   $('sellerOptions').hidden = which !== 'sellers'; $('changeOptions').hidden = which !== 'changes';
   $('trendHint').textContent = which === 'sellers'
     ? 'Sold per day is a regional average per auction house, because Blizzard does not publish sales for each server. Prices and listings are from this one.'
-    : 'Items need at least 5 listed at both ends of the period, so one odd listing does not top the list.';
+    : 'Rarely sold items swing the most, so they are hidden until you lower \u201cSells per day\u201d. \u00d712 means twelve times the old price.';
   $('trendTable').hidden = $('trendEmpty').hidden = $('more').hidden = $('trendError').hidden = true;
   $('trendSub').textContent = 'Loading prices\u2026';
   try {
