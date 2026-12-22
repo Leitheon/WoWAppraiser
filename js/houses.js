@@ -1,11 +1,11 @@
 // Forever has no realms. Each region has one auction house per ruleset and faction.
-// "set" is Umbral Market's letter for the ruleset.
+// "set" is Umbral Market's letter for the ruleset, "houses" are Blizzard's auction house ids.
 export const REGIONS = { us: 'Americas', eu: 'Europe' };
 export const REALMS = {
-  pve:   { label: 'PvE',          set: 'B' },
-  pvp:   { label: 'PvP',          set: 'A' },
-  rp:    { label: 'Roleplay',     set: 'D' },
-  rppvp: { label: 'Roleplay PvP', set: 'E' },
+  pve:   { label: 'PvE',          set: 'B', houses: { alliance: 111, horde: 114, neutral: 117 } },
+  pvp:   { label: 'PvP',          set: 'A', houses: { alliance: 110, horde: 113, neutral: 116 } },
+  rp:    { label: 'Roleplay',     set: 'D', houses: { alliance: 119, horde: 120, neutral: 121 } },
+  rppvp: { label: 'Roleplay PvP', set: 'E', houses: { alliance: 123, horde: 124, neutral: 125 } },
 };
 // Share of the sale price the auction house keeps.
 export const FACTIONS = {

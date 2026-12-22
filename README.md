@@ -2,6 +2,9 @@
 
 Enter items and amounts, get a rough auction house value. For World of Warcraft: Forever, US and EU.
 
+Three pages: Appraise (value a list), Top sellers (highest volume items with 24h, 7, 14 and 30 day price
+changes) and Price changes (biggest movers over the same periods).
+
 A static site: no server, no build step, no keys. The visitor's browser reads prices from
 [Umbral Market](https://umbralmarket.com/forever/developers), a free feed of Blizzard's auction data.
 
@@ -13,6 +16,9 @@ A static site: no server, no build step, no keys. The visitor's browser reads pr
 
 ## Good to know
 
+- Sold per day is TradeSkillMaster's regional average per auction house. Blizzard publishes listings, not sales.
+- 24h compares with the same hour yesterday. 7, 14 and 30 days compare the latest price with that day's average.
+- Gear with random endings ("of the Bear") is left out of the two trend pages: the feed has no whole-house history for it.
 - Each browser keeps a house's prices for an hour, as Umbral Market asks.
 - Keep the visible "Data by Umbral Market" link and the item links. Do not resell the data. That is the price of using it.
 - Never put a Blizzard client secret in this repository. Everything here is public.

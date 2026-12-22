@@ -3,11 +3,12 @@
 // Blizzard's own API cannot be used here: it needs a secret key, and everything on a static site is public.
 import { REALMS } from './houses.js';
 import { normName } from './parse.js';
+import { trimHistory } from './trends.js';
 
 const API = 'https://umbralmarket.com/api/forever/v1';
 const TTL = 3600e3;
 const STORE = 'wow-forever-appraiser-prices-v1';
-const memory = new Map(), searches = new Map();
+const memory = new Map(), searches = new Map(), pending = new Map();
 
 // The browser's Cache storage keeps a copy between visits. It can be missing or blocked, which is fine.
 async function readSaved(url) {
@@ -27,7 +28,7 @@ export function indexHouse(body, fetchedAt) {
     let item = items.get(id);
     if (!item) items.set(id, item = { id, name: r[col.name], q: r[col.q], sold: r[col.sold_per_day] ?? null, variants: new Map() });
     const full = sfx ? `${item.name} ${sfx}` : item.name;
-    item.variants.set(key, { name: full, price: { min: r[col.minp], mkt: r[col.mkt], med: r[col.med] }, listed: r[col.qty], n: r[col.n] });
+    item.variants.set(key, { name: full, price: { min: r[col.minp], mkt: r[col.mkt], med: r[col.med] }, listed: r[col.qty], n: r[col.n], chg24: r[col.chg24] ?? null });
     if (!names.has(normName(item.name))) names.set(normName(item.name), { id, key: null });
     if (sfx) names.set(normName(full), { id, key });
   }
@@ -45,28 +46,32 @@ async function get(url) {
   return res.json();
 }
 
+// Fresh copy, else download, else the old copy marked stale. "trim" shrinks a download before it is kept.
+async function cached(url, build, trim = (x) => x) {
+  const fresh = (v) => v && Date.now() - v.fetchedAt < TTL;
+  let value = memory.get(url);
+  if (fresh(value)) return value;
+  if (!value) {
+    const saved = await readSaved(url);
+    try { if (saved) memory.set(url, value = build(saved.body, saved.fetchedAt)); } catch { /* old format */ }
+    if (fresh(value)) return value;
+  }
+  if (!pending.has(url)) pending.set(url, (async () => {
+    const body = trim(await get(url)), fetchedAt = Date.now();
+    const built = build(body, fetchedAt);
+    memory.set(url, built);
+    save(url, { fetchedAt, body });
+    return built;
+  })().finally(() => pending.delete(url)));
+  try { return await pending.get(url); }
+  catch (e) { if (value) return { ...value, stale: true }; throw e; }
+}
+
 export const prices = {
-  async load({ region, realm, faction }) {
-    const url = `${API}/items?region=${region}&set=${REALMS[realm].set}&faction=${faction}`;
-    const fresh = (h) => h && Date.now() - h.fetchedAt < TTL;
-    let house = memory.get(url);
-    if (fresh(house)) return house;
-    if (!house) {
-      const saved = await readSaved(url);
-      try { if (saved) memory.set(url, house = indexHouse(saved.body, saved.fetchedAt)); } catch { /* old format */ }
-      if (fresh(house)) return house;
-    }
-    try {
-      const body = await get(url), fetchedAt = Date.now();
-      house = indexHouse(body, fetchedAt);
-      memory.set(url, house);
-      save(url, { fetchedAt, body });
-      return house;
-    } catch (e) {
-      if (house) return { ...house, stale: true };
-      throw e;
-    }
-  },
+  load: ({ region, realm, faction }) => cached(`${API}/items?region=${region}&set=${REALMS[realm].set}&faction=${faction}`, indexHouse),
+  // Daily prices of every item in one auction house.
+  history: ({ region, realm, faction }) => cached(`${API}/history?region=${region}&house=${REALMS[realm].houses[faction]}`,
+    (body, fetchedAt) => ({ ...body, fetchedAt }), trimHistory),
   // Finds items that are not listed in the chosen house but are in another one.
   async search(name) {
     const key = normName(name);

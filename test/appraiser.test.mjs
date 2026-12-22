@@ -5,6 +5,7 @@ import { indexHouse } from '../js/prices.js';
 import { appraise } from '../js/appraise.js';
 import { toHash, fromHash } from '../js/link.js';
 import { valueRow, coinText } from '../js/math.js';
+import { trimHistory, buildRows, topSellers, priceChanges } from '../js/trends.js';
 import { FIELDS, ROWS, find } from './sample.mjs';
 
 const has = (line, name, qty) => assert.ok(parse(line).entries[0].candidates.some((c) => c.name === name && c.qty === qty), line);
@@ -39,4 +40,21 @@ test('share links survive a round trip', async () => {
   assert.deepEqual(await fromHash(await toHash(s)), s);
   assert.equal(await fromHash(''), null);
   await assert.rejects(fromHash('#eu.pve.horde.mkt.100.1.AAAA')); await assert.rejects(fromHash('#xx.pve.horde.mkt.100.1.AAAA'));
+});
+
+test('volume and price changes', () => {
+  const DAY = 86400, today = Math.floor(1797962400 / DAY) * DAY;
+  const days = Array.from({ length: 40 }, (_, i) => today - (39 - i) * DAY);
+  const flat = (mkt, qty) => days.map(() => [mkt, mkt, mkt, qty]);
+  const ore = flat(119, 900); ore[39 - 7] = [1, 238, 1, 900]; ore[39 - 14] = null; ore[39 - 30] = [1, 59.5, 1, 900];
+  const h = trimHistory({ days, fields: ['minp', 'mkt', 'med', 'qty'], items: { 2770: ore, 4306: flat(100, 50), 13468: flat(1, 50), 7443: flat(5, 5) } });
+  const rows = buildRows(indexHouse({ fields: FIELDS, rows: ROWS, updated: 1797962400 }, 1), h);
+  const o = by({ rows }, 'Copper Ore');
+  assert.deepEqual([o.change[7], o.change[14], o.change[30], o.series.length, o.series[0].price], [-50, null, 100, 31, 59.5]);
+  assert.ok(!rows.some((r) => r.id === 7443), 'variant-only gear has no whole-house history');
+  assert.deepEqual(topSellers(rows, 'sold').map((r) => r.name), ['Copper Ore', 'Silk Cloth', 'Black Lotus']);
+  assert.equal(topSellers(rows, 'gold')[0].name, 'Black Lotus');
+  const q = { period: 7, direction: 'all', minSold: 0, minPrice: 0 };
+  assert.deepEqual(priceChanges(rows, q).map((r) => r.name).sort(), ['Copper Ore', 'Silk Cloth'], 'Black Lotus has only 2 listed');
+  assert.deepEqual(priceChanges(rows, { ...q, direction: 'down' }).map((r) => r.name), ['Copper Ore']);
 });

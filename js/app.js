@@ -1,22 +1,16 @@
-import { valueRow, totalOf, coins, coinText } from './math.js';
-import { REGIONS, REALMS, FACTIONS } from './houses.js';
+import { $, store, el, money, count, itemLink, readMarket } from './dom.js';
+import { valueRow, totalOf, coinText } from './math.js';
+import { REGIONS, REALMS, FACTIONS, validMarket } from './houses.js';
 import { parse } from './parse.js';
 import { appraise } from './appraise.js';
 import { prices } from './prices.js';
 import { toHash, fromHash } from './link.js';
-const $ = (id) => document.getElementById(id);
-const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+import { openTrends, trendState, setTrendState, onTrendOption } from './trends-page.js';
+
 const BASES = { mkt: ['Market value', 'Average of the cheapest 15%'], min: ['Lowest buyout', 'Cheapest one listed'], med: ['Median', 'Middle of all listings'] };
 const COLS = [['name', 'Item'], ['qty', 'Quantity'], ['each', 'Each'], ['total', 'Total'], ['listed', 'Listed', 1], ['sold', 'Sold per day', 1]];
 let data = null, sort = { key: 'total', dir: -1 }, wanted = null;
 
-function money(copper) {
-  const { g, s, c } = coins(copper), out = el('span', { className: 'money' });
-  const parts = [g && [g.toLocaleString(), 'g'], s && [s, 's'], c && [c, 'c']].filter(Boolean);
-  (parts.length ? parts : [[0, 'c']]).forEach(([n, u], i) => out.append(i ? ' ' : '', String(n), el('span', { className: u, textContent: u })));
-  return out;
-}
 const options = (basis) => ({
   basis: basis ?? document.querySelector('[name=basis]:checked')?.value ?? 'mkt',
   pct: Math.min(500, Math.max(1, Number($('pct').value) || 100)), afterCut: $('afterCut').checked, cut: data.cut,
@@ -55,16 +49,16 @@ function draw() {
   $('rows').replaceChildren(...sortedRows(opts).map(({ r, v }) => {
     const note = detail(r), none = '\u2013';
     return el('tr', {},
-      el('td', {}, el('a', { href: `https://umbralmarket.com/forever/item/${Number(r.id)}`, target: '_blank', rel: 'noopener', className: `q${Number(r.q ?? 1)}`, textContent: r.name }), note ? el('small', { textContent: note }) : ''),
+      el('td', {}, itemLink(r), note ? el('small', { textContent: note }) : ''),
       el('td', { textContent: r.qty.toLocaleString() }), el('td', {}, v.each == null ? none : money(v.each)), el('td', {}, v.total != null ? money(v.total) : none),
       el('td', { className: 'extra', textContent: r.listed?.toLocaleString() ?? none }),
-      el('td', { className: 'extra', textContent: r.sold == null ? none : r.sold < 10 ? r.sold.toFixed(1) : Math.round(r.sold).toLocaleString() }));
+      el('td', { className: 'extra', textContent: count(r.sold) }));
   }));
 }
 function show(d) {
   data = d;
   const { region, realm, faction } = d.market;
-    const when = new Date(d.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const when = new Date(d.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   $('sub').textContent = `${REGIONS[region]} ${REALMS[realm].label}, ${FACTIONS[faction].label} auction house. Prices from ${when}.`;
   $('cutLabel').textContent = `Take off the ${Math.round(d.cut * 100)}% auction house cut`;
   $('notes').replaceChildren(...d.notes.map((n) => el('p', { className: 'note', textContent: n })));
@@ -92,7 +86,7 @@ async function price() {
   try {
     const text = $('text').value, { entries, truncated } = parse(text);
     if (!entries.length) throw new Error('Enter at least one item.');
-    const market = { region: $('region').value, realm: $('realm').value, faction: $('faction').value };
+    const market = readMarket();
     const d = await appraise(entries, market, prices)
       .catch((e) => { throw new Error(`Could not load auction prices (${e.message}). Try again shortly.`); });
     if (mine !== run) return false;
@@ -104,7 +98,6 @@ async function price() {
 }
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  for (const k of ['region', 'realm', 'faction']) store.set(k, $(k).value);
   if (!await price()) return;
   history.pushState(null, '', await link());
   $('result').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
@@ -143,7 +136,33 @@ $('csv').onclick = () => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
+// Addresses: #<appraisal> | #appraise | #sellers.<region>.<ruleset>.<faction>.<options> | #changes.<...>
+let view = 'appraise';
+const TITLES = { appraise: '', sellers: 'Top sellers, ', changes: 'Price changes, ' };
+function setView(v) {
+  view = v;
+  $('appraise').hidden = v !== 'appraise'; $('trends').hidden = v === 'appraise';
+  document.title = `${TITLES[v]}WoW Forever Appraiser`;
+  for (const a of document.querySelectorAll('nav a')) {
+    if (a.hash === `#${v}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+}
+const saveTrendUrl = () => history.replaceState(null, '', '#' + [view, ...Object.values(readMarket()), ...trendState()].join('.'));
+
 async function openFromUrl() {
+  const [name, region, realm, faction, ...rest] = location.hash.slice(1).split('.');
+  if (name === 'sellers' || name === 'changes') {
+    if (validMarket({ region, realm, faction })) {
+      $('region').value = region; $('realm').value = realm; $('faction').value = faction;
+      setTrendState(name, rest);
+    }
+    setView(name);
+    const loading = openTrends(name);
+    saveTrendUrl();
+    return loading;
+  }
+  setView('appraise');
+  if (name === 'appraise' && data) return; // back from another tab: keep what is on screen
   run++;
   let saved;
   try { saved = await fromHash(location.hash); } catch (e) { return fail(e); }
@@ -157,5 +176,10 @@ for (const [id, set, first] of [['region', REGIONS, 'us'], ['realm', REALMS, 'pv
   $(id).replaceChildren(...Object.entries(set).map(([k, v]) => new Option(v.label ?? v, k)));
   $(id).value = Object.hasOwn(set, store.get(id) ?? '') ? store.get(id) : first;
 }
+$('market').addEventListener('change', () => {
+  for (const [k, v] of Object.entries(readMarket())) store.set(k, v);
+  if (view !== 'appraise') { openTrends(view); saveTrendUrl(); }
+});
+onTrendOption(saveTrendUrl);
 addEventListener('popstate', openFromUrl); // also fires when the # part changes
 openFromUrl();
