@@ -1,4 +1,4 @@
-# Coinpurse
+# WoW Forever Appraiser
 
 Enter items and amounts, get a rough auction house value. For World of Warcraft: Forever, US and EU.
 

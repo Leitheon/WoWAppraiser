@@ -6,7 +6,7 @@ import { normName } from './parse.js';
 
 const API = 'https://umbralmarket.com/api/forever/v1';
 const TTL = 3600e3;
-const STORE = 'coinpurse-prices-v1';
+const STORE = 'wow-forever-appraiser-prices-v1';
 const memory = new Map(), searches = new Map();
 
 // The browser's Cache storage keeps a copy between visits. It can be missing or blocked, which is fine.

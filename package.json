@@ -1,1 +1,1 @@
-{ "name": "coinpurse", "private": true, "type": "module", "scripts": { "test": "node --test test/*.test.mjs" } }
+{ "name": "wow-forever-appraiser", "private": true, "type": "module", "scripts": { "test": "node --test test/*.test.mjs" } }
