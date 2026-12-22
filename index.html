@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Paste your bags, get their auction house value. For World of Warcraft: Forever.">
+<meta name="description" content="Enter items and amounts, get a rough auction house value. For World of Warcraft: Forever.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://umbralmarket.com; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Coinpurse: WoW Forever item appraisal</title>
 <style>
@@ -36,15 +36,11 @@ textarea { display: block; height: 210px; resize: vertical; font: 14px/1.55 ui-m
 textarea::placeholder { color: var(--soft); opacity: 1; }
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
 .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.submit { justify-content: space-between; margin-top: 12px; }
+.submit { justify-content: flex-end; margin-top: 12px; }
 button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 8px 14px; min-height: 42px; cursor: pointer; }
 button:hover { border-color: var(--brass); }
 button.go { background: var(--brass); border-color: var(--brass); color: var(--on-brass); font-weight: 600; padding: 8px 26px; }
 button:disabled { opacity: .6; cursor: default; }
-details a { color: var(--brass); }
-details { color: var(--soft); font-size: 14px; max-width: 65ch; }
-summary { cursor: pointer; }
-code { font-family: ui-monospace, Consolas, monospace; color: var(--ink); }
 [hidden] { display: none !important; }
 #error, .note { color: var(--warn); margin: 12px 0 0; }
 #result { margin-top: 18px; }
@@ -95,13 +91,9 @@ footer { color: var(--soft); font-size: 14px; margin-top: 20px; } footer a { col
         <label>Realm type<select id="realm"></select></label>
         <label>Auction house<select id="faction"></select></label>
       </div>
-      <label for="text">Items, one per line</label>
-      <textarea id="text" spellcheck="false" placeholder="Copper Ore 20&#10;12x Silk Cloth&#10;Sentinel Gloves of the Bear&#10;[Black Lotus]x3"></textarea>
+      <label for="text">Items and amounts, one per line</label>
+      <textarea id="text" spellcheck="false" placeholder="Copper Ore 200&#10;Silk Cloth 60&#10;Black Lotus 3&#10;Sentinel Gloves of the Bear"></textarea>
       <div class="row submit">
-        <details><summary>How do I copy my bags?</summary>
-          <p>WoW has no copy button for bags. <a href="CoinpurseExport.zip" download>Download the Coinpurse Export addon</a> and unzip it into <code>World of Warcraft/_forever_/Interface/AddOns</code>. Restart the game, type <code>/purse</code> in game, press Ctrl+C, then paste here. Open your bank first to include it.</p>
-          <p>Typed lists, item links, spreadsheet columns and <code>itemID:quantity</code> lists work too.</p>
-        </details>
         <button class="go" id="go">Appraise</button>
       </div>
       <p id="error" role="alert" hidden></p>

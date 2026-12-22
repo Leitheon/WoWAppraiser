@@ -1,5 +1,4 @@
 import { FACTIONS } from './houses.js';
-import { matchVariant } from './prices.js';
 import { normName } from './parse.js';
 
 const MAX_LOOKUPS = 25; // remote name lookups per appraisal
@@ -9,18 +8,12 @@ function byName(house, name) {
   return hit && { id: hit.id, key: hit.key };
 }
 
-// Returns { row fields } for an item id and variant. key: null = the paste did not say which variant.
-function priceOf(house, id, key, bonus = []) {
+// Returns { row fields } for an item id and variant. key: null = the list did not say which variant.
+function priceOf(house, id, key) {
   const item = house.items.get(id);
   if (!item) return { status: 'unlisted' };
   const shared = { name: item.name, q: item.q, sold: item.sold };
   const keys = [...item.variants.keys()];
-  if (key == null && bonus.length) {
-    key = matchVariant(bonus, keys);
-    // Bonus ids that match no listed variant: a plain listing still applies, another suffix does not.
-    if (key == null) key = item.variants.has('') ? '' : undefined;
-    if (key === undefined) return { ...shared, status: 'unlisted' };
-  }
   if (key == null && item.variants.has('')) key = '';
   if (key != null) {
     const v = item.variants.get(key);
@@ -62,27 +55,21 @@ export async function appraise(entries, market, prices) {
   for (const e of entries) {
     let found = null;
     for (const c of e.candidates) {
-      if (c.id != null) {
-        found = { id: c.id, qty: c.qty, ...priceOf(house, c.id, null, c.bonus) };
-        if (e.label && !found.guess) found.name = e.label;
-      } else {
-        const hit = byName(house, c.name);
-        if (hit) found = { id: hit.id, qty: c.qty, ...priceOf(house, hit.id, hit.key) };
-      }
+      const hit = byName(house, c.name);
+      if (hit) found = { id: hit.id, qty: c.qty, ...priceOf(house, hit.id, hit.key) };
       if (found) break;
     }
     if (!found) {
-      const r = await lookUp(e.candidates.filter((c) => c.name));
+      const r = await lookUp(e.candidates);
       if (!r.item) { unknown.push({ raw: e.raw.slice(0, 200), suggest: r.suggest ?? null }); continue; }
       found = { ...r.item, qty: r.qty, status: 'unlisted' };
     }
     if (!found.qty) continue;
-    if (e.bound) Object.assign(found, { status: 'bound', price: undefined, guess: undefined });
     const key = `${found.id}|${found.key ?? normName(found.name ?? '')}|${found.status}`;
     const row = rows.get(key);
-    if (row) { row.qty += found.qty; row.vendor ??= e.vendor; continue; }
+    if (row) { row.qty += found.qty; continue; }
     const { id, name, q, qty, price, listed, n, sold, status, guess } = found;
-    rows.set(key, { id, name: name ?? `Item ${id}`, q, qty, price, listed, n, sold, status, guess, vendor: e.vendor });
+    rows.set(key, { id, name: name ?? `Item ${id}`, q, qty, price, listed, n, sold, status, guess });
   }
 
   const notes = [...house.notes];

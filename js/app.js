@@ -21,9 +21,7 @@ const options = (basis) => ({
   basis: basis ?? document.querySelector('[name=basis]:checked')?.value ?? 'mkt',
   pct: Math.min(500, Math.max(1, Number($('pct').value) || 100)), afterCut: $('afterCut').checked, cut: data.cut,
 });
-function detail(r, v) {
-  if (r.status === 'bound') return r.vendor ? 'Soulbound, sells to a vendor' : 'Soulbound';
-  if (v.route === 'vendor') return r.price ? 'Vendor pays more than the auction house' : 'Not listed, vendor price';
+function detail(r) {
   if (r.status === 'unlisted') return 'None listed in this auction house';
   if (r.guess) return `Which kind? Priced as ${r.guess}, the cheapest`;
   if (r.qty > r.listed) return `Only ${r.listed.toLocaleString()} listed, so this price is a rough guide`;
@@ -55,10 +53,10 @@ function draw() {
     return th;
   }));
   $('rows').replaceChildren(...sortedRows(opts).map(({ r, v }) => {
-    const note = detail(r, v), none = '\u2013';
+    const note = detail(r), none = '\u2013';
     return el('tr', {},
       el('td', {}, el('a', { href: `https://umbralmarket.com/forever/item/${Number(r.id)}`, target: '_blank', rel: 'noopener', className: `q${Number(r.q ?? 1)}`, textContent: r.name }), note ? el('small', { textContent: note }) : ''),
-      el('td', { textContent: r.qty.toLocaleString() }), el('td', {}, v.each == null ? none : money(v.each)), el('td', {}, v.route ? money(v.total) : none),
+      el('td', { textContent: r.qty.toLocaleString() }), el('td', {}, v.each == null ? none : money(v.each)), el('td', {}, v.total != null ? money(v.total) : none),
       el('td', { className: 'extra', textContent: r.listed?.toLocaleString() ?? none }),
       el('td', { className: 'extra', textContent: r.sold == null ? none : r.sold < 10 ? r.sold.toFixed(1) : Math.round(r.sold).toLocaleString() }));
   }));
@@ -93,7 +91,7 @@ async function price() {
   $('go').disabled = true; $('go').textContent = 'Checking prices\u2026';
   try {
     const text = $('text').value, { entries, truncated } = parse(text);
-    if (!entries.length) throw new Error('Paste at least one item.');
+    if (!entries.length) throw new Error('Enter at least one item.');
     const market = { region: $('region').value, realm: $('realm').value, faction: $('faction').value };
     const d = await appraise(entries, market, prices)
       .catch((e) => { throw new Error(`Could not load auction prices (${e.message}). Try again shortly.`); });
@@ -132,14 +130,14 @@ $('copyLink').onclick = async (e) => {
   $('linkNote').hidden = false;
 };
 $('copyText').onclick = (e) => {
-  const o = options(), lines = sortedRows(o).map(({ r, v }) => `${r.name} x${r.qty}: ${v.route ? coinText(v.total) : 'no price'}`);
+  const o = options(), lines = sortedRows(o).map(({ r, v }) => `${r.name} x${r.qty}: ${v.total != null ? coinText(v.total) : 'no price'}`);
   copy(e.target, [...lines, `Total: ${coinText(totalOf(data.rows, o))} (${BASES[o.basis][0].toLowerCase()}, ${o.pct}%${o.afterCut ? ', after cut' : ''})`, 'Data by Umbral Market: https://umbralmarket.com/forever'].join('\n'));
 };
 $('csv').onclick = () => {
   const cell = (x) => { let s = String(x ?? ''); if (/^[=+\-@]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const g = (c) => (c == null ? '' : (c / 10000).toFixed(4));
   const rows = [['Item', 'Item ID', 'Quantity', 'Each (gold)', 'Total (gold)', 'Listed', 'Sold per day', 'Note'],
-    ...sortedRows(options()).map(({ r, v }) => [r.name, r.id, r.qty, g(v.each), v.route ? g(v.total) : '', r.listed, r.sold, detail(r, v)]),
+    ...sortedRows(options()).map(({ r, v }) => [r.name, r.id, r.qty, g(v.each), v.total != null ? g(v.total) : '', r.listed, r.sold, detail(r)]),
     ['Data by Umbral Market: https://umbralmarket.com/forever']];
   const a = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' })), download: `appraisal-${new Date().toISOString().slice(0, 10)}.csv` });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);

@@ -17,16 +17,6 @@ async function save(url, record) {
   try { await (await caches.open(STORE)).put(url, new Response(JSON.stringify(record))); } catch { /* private mode or full */ }
 }
 
-export function matchVariant(bonus, keys) {
-  const have = new Set(bonus.map(String));
-  let best = null, size = 0;
-  for (const key of keys) {
-    const parts = key.split(/\D+/).filter(Boolean);
-    if (parts.length > size && parts.every((p) => have.has(p))) { best = key; size = parts.length; }
-  }
-  return best;
-}
-
 export function indexHouse(body, fetchedAt) {
   if (!Array.isArray(body?.fields) || !Array.isArray(body?.rows)) throw new Error('unexpected data format');
   const col = Object.fromEntries(body.fields.map((f, i) => [f, i]));

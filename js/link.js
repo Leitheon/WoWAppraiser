@@ -18,5 +18,5 @@ export async function fromHash(hash) {
     const text = await pipe(bytes, new DecompressionStream('deflate-raw')).text();
     return { region, realm, faction, basis: ['mkt', 'min', 'med'].includes(basis) ? basis : 'mkt',
       pct: Math.min(500, Math.max(1, Number(pct) || 100)), afterCut: cut !== '0', text };
-  } catch { throw new Error('That link is incomplete. Ask for it again, or paste the list.'); }
+  } catch { throw new Error('That link is incomplete. Ask for it again, or enter the list yourself.'); }
 }
