@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Paste your bags, get their auction house value. For World of Warcraft: Forever.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://umbralmarket.com; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Coinpurse: WoW Forever item appraisal</title>
+<style>
+:root {
+  color-scheme: dark;
+  --cloth: #15221f; --panel: #1c2d29; --well: #101a18; --line: #31463f; --ink: #e9efe9; --soft: #a5b8b0;
+  --brass: #d9b25f; --on-brass: #221a08; --warn: #f0b08a;
+  --gold: #e6bd4f; --silver: #c3ccd1; --copper: #d68c61;
+  --q0: #9d9d9d; --q1: #e9efe9; --q2: #4fd84a; --q3: #5ea6ff; --q4: #c98bff; --q5: #ff9a3d;
+}
+@media (prefers-color-scheme: light) { :root {
+  color-scheme: light;
+  --cloth: #dfe8e3; --panel: #f6f9f7; --well: #ffffff; --line: #bccbc4; --ink: #15221f; --soft: #4c6159;
+  --brass: #7a5a12; --on-brass: #ffffff; --warn: #97431a;
+  --gold: #8a6508; --silver: #5b666c; --copper: #9c4f23;
+  --q0: #6b6b6b; --q1: #15221f; --q2: #17751a; --q3: #1559b5; --q4: #7d2fc0; --q5: #a84d00;
+} }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cloth); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 48px; }
+header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding: 22px 0 16px; }
+header a { color: inherit; text-decoration: none; font: 600 30px/1 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; }
+header p { margin: 0; color: var(--soft); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px; }
+.fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+label { font-size: 14px; color: var(--soft); }
+select, textarea, input[type=number] { width: 100%; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 8px 10px; }
+select { height: 42px; }
+textarea { display: block; height: 210px; resize: vertical; font: 14px/1.55 ui-monospace, Consolas, Menlo, monospace; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.submit { justify-content: space-between; margin-top: 12px; }
+button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 8px 14px; min-height: 42px; cursor: pointer; }
+button:hover { border-color: var(--brass); }
+button.go { background: var(--brass); border-color: var(--brass); color: var(--on-brass); font-weight: 600; padding: 8px 26px; }
+button:disabled { opacity: .6; cursor: default; }
+details a { color: var(--brass); }
+details { color: var(--soft); font-size: 14px; max-width: 65ch; }
+summary { cursor: pointer; }
+code { font-family: ui-monospace, Consolas, monospace; color: var(--ink); }
+[hidden] { display: none !important; }
+#error, .note { color: var(--warn); margin: 12px 0 0; }
+#result { margin-top: 18px; }
+.total { font: 600 44px/1.15 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; margin: 0; }
+.sub { color: var(--soft); margin: 4px 0 16px; }
+.g { color: var(--gold); } .s { color: var(--silver); } .c { color: var(--copper); }
+.money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border: 0; padding: 0; margin: 0 0 14px; }
+.bases label { display: block; position: relative; background: var(--well); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; cursor: pointer; }
+.bases input { position: absolute; opacity: 0; }
+.bases label:has(:checked) { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+.bases label:has(:focus-visible) { outline: 2px solid var(--brass); outline-offset: 2px; }
+.bases b { display: block; color: var(--ink); font-size: 16px; }
+.bases .money { display: block; font-size: 18px; }
+.opts { justify-content: space-between; margin-bottom: 8px; }
+.opts input[type=number] { width: 84px; }
+.opts label { display: inline-flex; align-items: center; gap: 8px; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--brass); }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+th button { border: 0; padding: 0; min-height: 28px; color: var(--soft); font-size: 14px; }
+th[aria-sort] button { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+td a { text-decoration: none; } td a:hover { text-decoration: underline; }
+td small { display: block; color: var(--soft); font-size: 13px; }
+.q0{color:var(--q0)}.q1{color:var(--q1)}.q2{color:var(--q2)}.q3{color:var(--q3)}.q4{color:var(--q4)}.q5,.q6,.q7{color:var(--q5)}
+#unknown { margin-top: 18px; } #unknown ul { margin: 6px 0 0; padding-left: 20px; }
+#unknown button { min-height: 0; padding: 0; border: 0; color: var(--brass); text-decoration: underline; }
+footer { color: var(--soft); font-size: 14px; margin-top: 20px; } footer a { color: var(--brass); }
+@media (max-width: 640px) {
+  .wrap { padding: 0 12px 32px; } .panel { padding: 14px; } .total { font-size: 34px; }
+  .fields { grid-template-columns: 1fr 1fr; } .fields > :first-child { grid-column: 1 / -1; }
+  .bases { grid-template-columns: 1fr; } .bases label { display: flex; justify-content: space-between; align-items: center; }
+  .extra { display: none; } th, td { padding: 8px 6px; }
+  .bases small { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><a href="./">Coinpurse</a><p>What is all this worth? For World of Warcraft: Forever.</p></header>
+  <main>
+    <form class="panel" id="form">
+      <div class="fields">
+        <label>Region<select id="region"></select></label>
+        <label>Realm type<select id="realm"></select></label>
+        <label>Auction house<select id="faction"></select></label>
+      </div>
+      <label for="text">Items, one per line</label>
+      <textarea id="text" spellcheck="false" placeholder="Copper Ore 20&#10;12x Silk Cloth&#10;Sentinel Gloves of the Bear&#10;[Black Lotus]x3"></textarea>
+      <div class="row submit">
+        <details><summary>How do I copy my bags?</summary>
+          <p>WoW has no copy button for bags. <a href="CoinpurseExport.zip" download>Download the Coinpurse Export addon</a> and unzip it into <code>World of Warcraft/_forever_/Interface/AddOns</code>. Restart the game, type <code>/purse</code> in game, press Ctrl+C, then paste here. Open your bank first to include it.</p>
+          <p>Typed lists, item links, spreadsheet columns and <code>itemID:quantity</code> lists work too.</p>
+        </details>
+        <button class="go" id="go">Appraise</button>
+      </div>
+      <p id="error" role="alert" hidden></p>
+    </form>
+
+    <section class="panel" id="result" aria-live="polite" hidden>
+      <p class="total money" id="total"></p>
+      <p class="sub" id="sub"></p>
+      <fieldset class="bases" id="bases" aria-label="Price to use"></fieldset>
+      <div class="row opts">
+        <div class="row">
+          <label><input type="checkbox" id="afterCut" checked><span id="cutLabel"></span></label>
+          <label>Percent of price <input type="number" id="pct" min="1" max="500" value="100"></label>
+        </div>
+        <div class="row">
+          <button type="button" id="copyLink">Copy link</button>
+          <button type="button" id="copyText">Copy as text</button>
+          <button type="button" id="csv">Download CSV</button>
+        </div>
+      </div>
+      <p id="linkNote" class="sub" role="status" hidden></p>
+      <div id="notes"></div>
+      <div class="scroll"><table>
+        <thead><tr id="head"></tr></thead><tbody id="rows"></tbody>
+      </table></div>
+      <div id="unknown" hidden><strong>Not recognized, not counted</strong><ul></ul></div>
+    </section>
+  </main>
+  <footer><a href="https://umbralmarket.com/forever">Data by Umbral Market</a>. Not affiliated with Blizzard Entertainment.</footer>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

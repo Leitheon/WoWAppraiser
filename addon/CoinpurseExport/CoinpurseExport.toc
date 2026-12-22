@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Coinpurse Export
+## Notes: Copies your bags as text to paste into Coinpurse. Type /purse
+## Version: 1.0.0
+
+CoinpurseExport.lua
