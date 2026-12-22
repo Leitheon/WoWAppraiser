@@ -5,7 +5,8 @@ import { indexHouse } from '../js/prices.js';
 import { appraise } from '../js/appraise.js';
 import { toHash, fromHash } from '../js/link.js';
 import { valueRow, coinText } from '../js/math.js';
-import { trimHistory, buildRows, topSellers, priceChanges } from '../js/trends.js';
+import { trimHistory, buildRows, topSellers, priceChanges, inCategory, sortRows } from '../js/trends.js';
+import { categoriesOf, categoryMenu, CATEGORY_KEYS } from '../js/categories.js';
 import { FIELDS, ROWS, find } from './sample.mjs';
 
 const has = (line, name, qty) => assert.ok(parse(line).entries[0].candidates.some((c) => c.name === name && c.qty === qty), line);
@@ -57,4 +58,15 @@ test('volume and price changes', () => {
   const q = { period: 7, direction: 'all', minSold: 0, minPrice: 0 };
   assert.deepEqual(priceChanges(rows, q).map((r) => r.name).sort(), ['Copper Ore', 'Silk Cloth'], 'Black Lotus has only 2 listed');
   assert.deepEqual(priceChanges(rows, { ...q, direction: 'down' }).map((r) => r.name), ['Copper Ore']);
+});
+
+test('categories and sorting', () => {
+  assert.deepEqual(categoriesOf(7, 9), ['mat', 'mat-9']); assert.deepEqual(categoriesOf(7, 99), ['mat', 'mat-x']);
+  assert.deepEqual(categoriesOf(5, 1), ['mat', 'mat-x'], 'reagents are not Parts');
+  assert.deepEqual(categoriesOf(0, 3), ['use', 'use-3']); assert.deepEqual(categoriesOf(6, 3), ['ammo']); assert.deepEqual(categoriesOf(15, 0), ['other']);
+  assert.deepEqual(categoryMenu(new Set(['mat', 'mat-9', 'ammo'])), [{ label: 'Materials', options: [{ key: 'mat', label: 'All materials' }, { key: 'mat-9', label: 'Herbs' }] }, { key: 'ammo', label: 'Ammo' }]);
+  for (const c of [0, 2, 4, 7, 9]) for (const s of [0, 1, 5, 9]) for (const k of categoriesOf(c, s)) assert.ok(CATEGORY_KEYS.has(k), k);
+  const rows = [{ name: 'B', v: 1, cats: ['mat'] }, { name: 'A', v: null, cats: ['ammo'] }, { name: 'C', v: 5, cats: ['mat'] }];
+  assert.equal(sortRows(rows, (r) => r.v, -1).map((r) => r.name).join(''), 'CBA'); assert.equal(sortRows(rows, (r) => r.v, 1).map((r) => r.name).join(''), 'BCA');
+  assert.equal(inCategory(rows, 'mat').length, 2);
 });

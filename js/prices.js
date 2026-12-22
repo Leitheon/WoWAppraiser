@@ -26,7 +26,7 @@ export function indexHouse(body, fetchedAt) {
   for (const r of body.rows) {
     const id = r[col.id], key = String(r[col.bkey] ?? ''), sfx = r[col.sfx] || '';
     let item = items.get(id);
-    if (!item) items.set(id, item = { id, name: r[col.name], q: r[col.q], sold: r[col.sold_per_day] ?? null, variants: new Map() });
+    if (!item) items.set(id, item = { id, name: r[col.name], q: r[col.q], sold: r[col.sold_per_day] ?? null, cls: r[col.cls], sub: r[col.sub], variants: new Map() });
     const full = sfx ? `${item.name} ${sfx}` : item.name;
     item.variants.set(key, { name: full, price: { min: r[col.minp], mkt: r[col.mkt], med: r[col.med] }, listed: r[col.qty], n: r[col.n], chg24: r[col.chg24] ?? null });
     if (!names.has(normName(item.name))) names.set(normName(item.name), { id, key: null });

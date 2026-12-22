@@ -85,14 +85,17 @@ h2 { font: 600 26px/1.2 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, 
 #periods label:has(:checked) { background: var(--brass); color: var(--on-brass); font-weight: 600; }
 #periods label:has(:focus-visible) { outline: 2px solid var(--brass); outline-offset: -4px; }
 .hint { color: var(--soft); font-size: 14px; margin: 10px 0 6px; max-width: 80ch; }
-.trend th { color: var(--soft); font-size: 14px; font-weight: 600; white-space: nowrap; } .trend th.picked { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.trend th, .trend td { padding-left: 7px; padding-right: 7px; } .trend td:first-child { min-width: 150px; } .trend td { vertical-align: middle; } .trend td.picked { font-weight: 600; } .trend td:last-child { padding-top: 4px; padding-bottom: 4px; }
+.trend th { color: var(--soft); font-size: 14px; font-weight: 600; white-space: nowrap; } .trend th.picked button { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.trend th, .trend td { padding-left: 6px; padding-right: 6px; } .trend td:first-child { min-width: 140px; } .trend td { vertical-align: middle; } .trend td.picked { font-weight: 600; } .trend td:last-child { padding-top: 4px; padding-bottom: 4px; }
 .trend th:first-child, .trend td:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 .up { color: var(--rise); } .down { color: var(--fall); } .up, .down { font-size: 11px; } .none { color: var(--soft); }
 .spark { display: block; margin-left: auto; touch-action: pan-y; } .spark path { fill: none; stroke: var(--brass); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .spark circle { fill: var(--brass); stroke: var(--panel); stroke-width: 2; } .spark .cross { stroke: var(--soft); stroke-width: 1; }
 #tip { position: fixed; z-index: 5; pointer-events: none; background: var(--ink); color: var(--panel); border-radius: 4px; padding: 4px 8px; font-size: 14px; white-space: nowrap; }
 #tip .money { font-weight: 600; } #tip .g, #tip .s, #tip .c { color: inherit; }
+#trendOptions { justify-content: flex-start; }
+.trend th button { font-weight: 600; white-space: nowrap; } th button:hover { color: var(--ink); }
+th[aria-sort] button::after { content: " \2193"; } th[aria-sort=ascending] button::after { content: " \2191"; }
 #more { margin-top: 14px; }
 @media (max-width: 640px) {
   nav a { padding: 10px; } #periods { width: 100%; } #periods label { flex: 1; justify-content: center; padding: 0 4px; font-size: 13px; }
@@ -154,14 +157,17 @@ h2 { font: 600 26px/1.2 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, 
     <section class="panel" id="trends" hidden>
       <h2 id="trendTitle"></h2>
       <p class="sub" id="trendSub" role="status"></p>
-      <div class="row opts" id="sellerOptions"><label>Rank by <select id="rank"></select></label></div>
-      <div class="row opts" id="changeOptions">
+      <div class="row opts" id="trendOptions">
+      <label>Category <select id="category"><option value="all">All items</option></select></label>
+      <div class="row" id="sellerOptions"><label>Rank by <select id="rank"></select></label><label>Show <select id="top"><option value="50">Top 50</option><option value="100" selected>Top 100</option><option value="250">Top 250</option><option value="500">Top 500</option></select></label></div>
+      <div class="row" id="changeOptions">
         <fieldset id="periods" aria-label="Period"></fieldset>
         <div class="row">
           <label>Show <select id="direction"><option value="all">Rises and falls</option><option value="up">Rises</option><option value="down">Falls</option></select></label>
           <label>Sells per day <select id="minSold"><option value="0">Any</option><option value="1">1 or more</option><option value="10">10 or more</option><option value="100" selected>100 or more</option><option value="1000">1,000 or more</option></select></label>
           <label>Price <select id="minPrice"><option value="0">Any</option><option value="100" selected>1s or more</option><option value="1000">10s or more</option><option value="10000">1g or more</option><option value="100000">10g or more</option></select></label>
         </div>
+      </div>
       </div>
       <p class="hint" id="trendHint"></p>
       <p class="note" id="trendError" role="alert" hidden></p>

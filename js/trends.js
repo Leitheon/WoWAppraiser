@@ -1,4 +1,5 @@
 // Works out volume and price changes for every item in one auction house. No page code here.
+import { categoriesOf } from './categories.js';
 export const PERIODS = [1, 7, 14, 30];
 const DAY = 86400;
 
@@ -30,9 +31,22 @@ export function buildRows(house, history) {
     const series = [];
     for (let ago = 30; ago > 0; ago--) series.push({ t: today - ago * DAY, price: day(ago)?.[0] ?? null });
     series.push({ t: null, price: now }); // null = now
-    rows.push({ id: item.id, name: item.name, q: item.q, price: now, listed: v.listed, sold: item.sold, change, wasListed, series });
+    const seen = series.filter((s) => s.price != null).map((s) => s.price), lo = Math.min(...seen), hi = Math.max(...seen);
+    const place = hi > lo ? (now - lo) / (hi - lo) : null; // 0 = at its 30 day low, 1 = at its high
+    rows.push({ place, cats: categoriesOf(item.cls, item.sub), id: item.id, name: item.name, q: item.q, price: now, listed: v.listed, sold: item.sold, change, wasListed, series });
   }
   return rows;
+}
+
+export const inCategory = (rows, key) => (key === 'all' ? rows : rows.filter((r) => r.cats.includes(key)));
+
+// Items without a value always go last, whichever way the list is sorted.
+export function sortRows(rows, get, dir) {
+  return rows.slice().sort((a, b) => {
+    const [p, q] = [get(a), get(b)];
+    if (p == null || q == null) return (p == null) - (q == null) || a.name.localeCompare(b.name);
+    return (typeof p === 'string' ? p.localeCompare(q) : p - q) * dir || a.name.localeCompare(b.name);
+  });
 }
 
 export const RANKS = {

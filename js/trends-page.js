@@ -1,7 +1,8 @@
 import { $, el, money, count, itemLink, readMarket } from './dom.js';
 import { REGIONS, REALMS, FACTIONS } from './houses.js';
 import { prices } from './prices.js';
-import { PERIODS, RANKS, buildRows, topSellers, priceChanges } from './trends.js';
+import { PERIODS, RANKS, buildRows, inCategory, sortRows, topSellers, priceChanges } from './trends.js';
+import { categoryMenu, CATEGORY_KEYS } from './categories.js';
 import { coinText } from './math.js';
 
 const PAGE = 50, SVG = 'http://www.w3.org/2000/svg', W = 108, H = 36, PAD = 4;
@@ -53,19 +54,59 @@ function sparkline(r) {
 
 const choices = () => ({ period: Number(document.querySelector('[name=period]:checked').value), direction: $('direction').value, minSold: Number($('minSold').value), minPrice: Number($('minPrice').value) });
 
+const COLUMNS = {
+  name: { label: 'Item', get: (r) => r.name, cell: itemLink },
+  price: { label: 'Price', get: (r) => r.price, cell: (r) => money(r.price) },
+  sold: { label: 'Sold per day', get: (r) => r.sold, cell: (r) => count(r.sold) },
+  gold: { label: 'Gold per day', get: RANKS.gold.of, cell: (r) => (r.sold == null ? '\u2013' : money(wholeGold(r.sold * r.price))) },
+  listed: { label: 'Listed', get: (r) => r.listed, cell: (r) => count(r.listed) },
+  ...Object.fromEntries(PERIODS.map((p) => [`d${p}`, { label: p === 1 ? '24h' : `${p}d`, get: (r) => r.change[p], cell: (r) => change(r.change[p]) }])),
+  chart: { label: '30 day price', get: (r) => r.place, cell: sparkline, title: 'Sort by how close the price is to its 30 day high' },
+};
+// null = the page's own order: by the chosen rank, or by the size of the change
+const sorts = { sellers: null, changes: null };
+let category = 'all';
+
+function shownSort() {
+  if (sorts[view]) return sorts[view];
+  if (view === 'sellers') return { key: $('rank').value, dir: -1 };
+  const { period, direction } = choices();
+  return { key: `d${period}`, dir: { all: 0, up: -1, down: 1 }[direction] }; // 0 = rises and falls mixed
+}
+
+let changed = () => {};
+function sortBy(key) {
+  const now = shownSort();
+  sorts[view] = { key, dir: now.key === key && now.dir ? -now.dir : key === 'name' ? 1 : -1 };
+  shown = PAGE; draw(); changed();
+  document.querySelector(`#trendHead [data-key=${key}]`).focus();
+}
+
+function drawCategories() {
+  const menu = categoryMenu(new Set([category, ...rows.flatMap((r) => r.cats)]));
+  const option = (o) => new Option(o.label, o.key);
+  $('category').replaceChildren(new Option('All items', 'all'), ...menu.map((m) => {
+    if (!m.options) return option(m);
+    const g = el('optgroup', { label: m.label }); g.append(...m.options.map(option)); return g;
+  }));
+  $('category').value = category;
+}
+
 function draw() {
   $('tip').hidden = true;
   if (!rows) return;
-  const c = choices(), rank = $('rank').value;
-  const list = view === 'sellers' ? topSellers(rows, rank) : priceChanges(rows, c);
-  const gold = view === 'sellers' && rank === 'gold';
-  const cols = ['Item', 'Price', 'Sold per day', ...(gold ? ['Gold per day'] : []), 'Listed', ...PERIODS.map((p) => (p === 1 ? '24h' : `${p}d`)), '30 day price'];
-  const picked = view === 'changes' ? cols.indexOf(c.period === 1 ? '24h' : `${c.period}d`) : cols.indexOf({ sold: 'Sold per day', gold: 'Gold per day', listed: 'Listed' }[rank]);
-  $('trendHead').replaceChildren(...cols.map((name, i) => el('th', { scope: 'col', className: i === picked ? 'picked' : '', textContent: name })));
-  $('trendRows').replaceChildren(...list.slice(0, shown).map((r) => {
-    const cells = [itemLink(r), money(r.price), count(r.sold), ...(gold ? [money(wholeGold(r.sold * r.price))] : []), count(r.listed), ...PERIODS.map((p) => change(r.change[p])), sparkline(r)];
-    return el('tr', {}, ...cells.map((x, i) => el('td', { className: i === picked ? 'picked' : '' }, x)));
+  const pool = inCategory(rows, category), sort = shownSort();
+  let list = view === 'sellers' ? topSellers(pool, $('rank').value).slice(0, Number($('top').value)) : priceChanges(pool, choices());
+  if (sorts[view]) list = sortRows(list, COLUMNS[sort.key].get, sort.dir);
+  const keys = Object.keys(COLUMNS).filter((k) => k !== 'gold' || view === 'sellers');
+  $('trendHead').replaceChildren(...keys.map((k) => {
+    const { label, title = '' } = COLUMNS[k], button = el('button', { type: 'button', textContent: label, title, onclick: () => sortBy(k) });
+    button.dataset.key = k;
+    const th = el('th', { scope: 'col', className: k === sort.key ? 'picked' : '' }, button);
+    if (k === sort.key && sort.dir) th.setAttribute('aria-sort', sort.dir > 0 ? 'ascending' : 'descending');
+    return th;
   }));
+  $('trendRows').replaceChildren(...list.slice(0, shown).map((r) => el('tr', {}, ...keys.map((k) => el('td', { className: k === sort.key ? 'picked' : '' }, COLUMNS[k].cell(r))))));
   $('trendTable').hidden = !list.length;
   $('trendEmpty').hidden = Boolean(list.length);
   $('more').hidden = list.length <= shown;
@@ -87,26 +128,42 @@ export async function openTrends(which) {
     rows = buildRows(house, history);
     const when = new Date(house.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     $('trendSub').textContent = `${REGIONS[market.region]} ${REALMS[market.realm].label}, ${FACTIONS[market.faction].label} auction house. Prices from ${when}.${house.stale || history.stale ? ' The source is not answering, so this is the last saved copy.' : ''}`;
-    draw();
+    drawCategories(); draw();
   } catch (e) {
     if (mine !== run) return;
     $('trendSub').textContent = '';
     $('trendError').textContent = `Could not load auction prices (${e.message}). Try again shortly.`; $('trendError').hidden = false;
   }
 }
-export const trendState = () => (view === 'sellers' ? [$('rank').value] : Object.values(choices()));
+// What goes in the address, so a view can be shared: the page's options, then category, sort column, direction.
+export function trendState() {
+  const own = view === 'sellers' ? [$('rank').value, $('top').value] : Object.values(choices()), s = sorts[view];
+  return [...own, category, ...(s ? [s.key, s.dir > 0 ? 'up' : 'down'] : [])];
+}
 export function setTrendState(which, values) {
   const pick = (node, v) => { if ([...node.options].some((o) => o.value === v)) node.value = v; };
-  if (which === 'sellers') return pick($('rank'), values[0]);
-  const radio = document.querySelector(`[name=period][value="${Number(values[0])}"]`);
-  if (radio) radio.checked = true;
-  pick($('direction'), values[1]); pick($('minSold'), values[2]); pick($('minPrice'), values[3]);
+  let rest;
+  if (which === 'sellers') { pick($('rank'), values[0]); pick($('top'), values[1]); rest = values.slice(2); }
+  else {
+    const radio = document.querySelector(`[name=period][value="${Number(values[0])}"]`);
+    if (radio) radio.checked = true;
+    pick($('direction'), values[1]); pick($('minSold'), values[2]); pick($('minPrice'), values[3]);
+    rest = values.slice(4);
+  }
+  category = CATEGORY_KEYS.has(rest[0]) ? rest[0] : 'all';
+  sorts[which] = Object.hasOwn(COLUMNS, rest[1] ?? '') ? { key: rest[1], dir: rest[2] === 'up' ? 1 : -1 } : null;
 }
 
 $('rank').replaceChildren(...Object.entries(RANKS).map(([k, r]) => new Option(r.label, k)));
 $('periods').append(...PERIODS.map((p) => el('label', {}, el('input', { type: 'radio', name: 'period', value: p, checked: p === 7 }), periodName(p))));
 export function onTrendOption(fn) {
-  for (const id of ['sellerOptions', 'changeOptions']) $(id).addEventListener('change', () => { shown = PAGE; draw(); fn(); });
+  changed = fn;
+  $('trendOptions').addEventListener('change', (e) => {
+    // A new rank or period should show its own order, not an old header click.
+    if (['rank', 'direction'].includes(e.target.id) || e.target.name === 'period') sorts[view] = null;
+    category = $('category').value;
+    shown = PAGE; draw(); fn();
+  });
 }
 $('more').onclick = () => { shown += PAGE; draw(); };
 addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true, capture: true });

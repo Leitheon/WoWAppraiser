@@ -17,6 +17,8 @@ A static site: no server, no build step, no keys. The visitor's browser reads pr
 ## Good to know
 
 - Sold per day is TradeSkillMaster's regional average per auction house. Blizzard publishes listings, not sales.
+- Click any column header to sort. Top sellers sorts within the top 50 to 500 for the chosen rank, so odd one-off items stay out.
+- Categories come from Blizzard's item class numbers (`js/categories.js`). Raw fish counts as food, for example.
 - 24h compares with the same hour yesterday. 7, 14 and 30 days compare the latest price with that day's average.
 - Gear with random endings ("of the Bear") is left out of the two trend pages: the feed has no whole-house history for it.
 - Each browser keeps a house's prices for an hour, as Umbral Market asks.
