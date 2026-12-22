@@ -4,7 +4,7 @@ import { prices } from './prices.js';
 import { PERIODS, RANKS, buildRows, topSellers, priceChanges } from './trends.js';
 import { coinText } from './math.js';
 
-const PAGE = 50, SVG = 'http://www.w3.org/2000/svg', W = 132, H = 36, PAD = 4;
+const PAGE = 50, SVG = 'http://www.w3.org/2000/svg', W = 108, H = 36, PAD = 4;
 const wholeGold = (c) => (c >= 1e6 ? Math.round(c / 1e4) * 1e4 : c); // copper is noise above 100g
 const periodName = (p) => (p === 1 ? '24 hours' : `${p} days`);
 let rows = null, view = null, shown = PAGE, run = 0;

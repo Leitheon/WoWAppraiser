@@ -86,7 +86,7 @@ h2 { font: 600 26px/1.2 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, 
 #periods label:has(:focus-visible) { outline: 2px solid var(--brass); outline-offset: -4px; }
 .hint { color: var(--soft); font-size: 14px; margin: 10px 0 6px; max-width: 80ch; }
 .trend th { color: var(--soft); font-size: 14px; font-weight: 600; white-space: nowrap; } .trend th.picked { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.trend td:first-child { min-width: 170px; } .trend td { vertical-align: middle; } .trend td.picked { font-weight: 600; } .trend td:last-child { padding-top: 4px; padding-bottom: 4px; }
+.trend th, .trend td { padding-left: 7px; padding-right: 7px; } .trend td:first-child { min-width: 150px; } .trend td { vertical-align: middle; } .trend td.picked { font-weight: 600; } .trend td:last-child { padding-top: 4px; padding-bottom: 4px; }
 .trend th:first-child, .trend td:first-child { position: sticky; left: 0; background: var(--panel); z-index: 1; }
 .up { color: var(--rise); } .down { color: var(--fall); } .up, .down { font-size: 11px; } .none { color: var(--soft); }
 .spark { display: block; margin-left: auto; touch-action: pan-y; } .spark path { fill: none; stroke: var(--brass); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
