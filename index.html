@@ -30,7 +30,7 @@ header p { margin: 0; color: var(--soft); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px; }
 .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0; }
 label { font-size: 14px; color: var(--soft); }
-select, textarea, input[type=number] { width: 100%; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 8px 10px; }
+select, textarea, input[type=number], input[type=search] { width: 100%; background: var(--well); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 8px 10px; }
 select { height: 42px; }
 textarea { display: block; height: 210px; resize: vertical; font: 14px/1.55 ui-monospace, Consolas, Menlo, monospace; }
 textarea::placeholder { color: var(--soft); opacity: 1; }
@@ -76,6 +76,7 @@ nav { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var
 nav a { color: var(--soft); text-decoration: none; padding: 10px 14px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 nav a:hover { color: var(--ink); } nav a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--brass); }
 #market { margin-bottom: 14px; }
+.search { display: block; margin-top: 12px; } input[type=search] { height: 42px; } #q::placeholder { color: var(--soft); opacity: 1; }
 h2 { font: 600 26px/1.2 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; margin: 0; }
 .opts select { width: auto; }
 #periods { display: flex; border: 1px solid var(--line); border-radius: 4px; padding: 0; margin: 0; min-width: 0; overflow: hidden; }
@@ -119,6 +120,7 @@ th[aria-sort] button::after { content: " \2193"; } th[aria-sort=ascending] butto
         <label>Ruleset<select id="realm"></select></label>
         <label>Faction<select id="faction"></select></label>
       </div>
+      <label class="search">Find an item<input type="search" id="q" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Black Lotus"></label>
     </div>
     <div id="appraise">
     <form class="panel" id="form">

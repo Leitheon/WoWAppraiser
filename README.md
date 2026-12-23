@@ -17,6 +17,7 @@ A static site: no server, no build step, no keys. The visitor's browser reads pr
 ## Good to know
 
 - Sold per day is TradeSkillMaster's regional average per auction house. Blizzard publishes listings, not sales.
+- The search bar works from every page and covers everything listed in the chosen auction house, including "of the Bear" gear.
 - Click any column header to sort. Top sellers sorts within the top 50 to 500 for the chosen rank, so odd one-off items stay out.
 - Categories come from Blizzard's item class numbers (`js/categories.js`). Raw fish counts as food, for example.
 - 24h compares with the same hour yesterday. 7, 14 and 30 days compare the latest price with that day's average.

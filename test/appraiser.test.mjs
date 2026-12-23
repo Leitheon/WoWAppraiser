@@ -5,7 +5,7 @@ import { indexHouse } from '../js/prices.js';
 import { appraise } from '../js/appraise.js';
 import { toHash, fromHash } from '../js/link.js';
 import { valueRow, coinText } from '../js/math.js';
-import { trimHistory, buildRows, topSellers, priceChanges, inCategory, sortRows } from '../js/trends.js';
+import { trimHistory, buildRows, topSellers, priceChanges, inCategory, sortRows, searchRows } from '../js/trends.js';
 import { categoriesOf, categoryMenu, CATEGORY_KEYS } from '../js/categories.js';
 import { FIELDS, ROWS, find } from './sample.mjs';
 
@@ -69,4 +69,15 @@ test('categories and sorting', () => {
   const rows = [{ name: 'B', v: 1, cats: ['mat'] }, { name: 'A', v: null, cats: ['ammo'] }, { name: 'C', v: 5, cats: ['mat'] }];
   assert.equal(sortRows(rows, (r) => r.v, -1).map((r) => r.name).join(''), 'CBA'); assert.equal(sortRows(rows, (r) => r.v, 1).map((r) => r.name).join(''), 'BCA');
   assert.equal(inCategory(rows, 'mat').length, 2);
+});
+
+test('search', () => {
+  const house = indexHouse({ fields: FIELDS, rows: ROWS, updated: 1797962400 }, 1), history = { days: [], items: {} };
+  const rows = buildRows(house, history, true), find = (q) => searchRows(rows, q).map((r) => r.name);
+  assert.deepEqual(find('GLOVES bear'), ['Sentinel Gloves of the Bear']);
+  assert.deepEqual(find('ore'), ['Copper Ore']); assert.deepEqual(find('zzz'), []); assert.deepEqual(find("'"), []);
+  assert.equal(buildRows(house, history).length, 0, 'the trend pages still skip items without history');
+  const names = (l) => l.map((name) => ({ name, sold: 1 }));
+  assert.deepEqual(searchRows(names(['Thick Leather', 'Heavy Leather Ball', 'Leather Ball', 'Leather']), 'leather')[0].name, 'Leather');
+  assert.equal(searchRows(names(["Arthas' Tears"]), 'arthas tears').length, 1);
 });

@@ -12,28 +12,31 @@ export function trimHistory(body) {
   return { days: body.days.slice(from), items };
 }
 
-// Items sold with random endings ("of the Bear") have no whole-house history, so they are left out.
-export function buildRows(house, history) {
+// Items sold with random endings ("of the Bear") have no whole-house history. They are left out unless
+// "everything" is set, as the search does; then they come without past prices.
+export function buildRows(house, history, everything = false) {
   const today = Math.floor(house.updatedAt / 1000 / DAY) * DAY;
   const at = new Map(history.days.map((d, i) => [d, i]));
   const rows = [];
   for (const item of house.items.values()) {
-    const v = item.variants.get(''), past = history.items[item.id];
-    if (!v || !past || !v.price.mkt) continue;
-    const now = v.price.mkt;
-    const day = (ago) => past[at.get(today - ago * DAY)] ?? null;
-    const change = {}, wasListed = {};
-    for (const p of PERIODS) {
-      const then = day(p);
-      wasListed[p] = then?.[1] ?? 0;
-      change[p] = p === 1 && v.chg24 != null ? v.chg24 : then?.[0] ? (now / then[0] - 1) * 100 : null;
+    for (const [variant, v] of item.variants) {
+      const past = variant ? null : history.items[item.id];
+      if (!v.price.mkt || (!past && !everything)) continue;
+      const now = v.price.mkt;
+      const day = (ago) => past?.[at.get(today - ago * DAY)] ?? null;
+      const change = {}, wasListed = {};
+      for (const p of PERIODS) {
+        const then = day(p);
+        wasListed[p] = then?.[1] ?? 0;
+        change[p] = p === 1 && v.chg24 != null ? v.chg24 : then?.[0] ? (now / then[0] - 1) * 100 : null;
+      }
+      const series = [];
+      for (let ago = 30; ago > 0; ago--) series.push({ t: today - ago * DAY, price: day(ago)?.[0] ?? null });
+      series.push({ t: null, price: now }); // null = now
+      const seen = series.filter((s) => s.price != null).map((s) => s.price), lo = Math.min(...seen), hi = Math.max(...seen);
+      const place = hi > lo ? (now - lo) / (hi - lo) : null; // 0 = at its 30 day low, 1 = at its high
+      rows.push({ place, cats: categoriesOf(item.cls, item.sub), id: item.id, name: v.name, q: item.q, price: now, listed: v.listed, sold: variant ? null : item.sold, change, wasListed, series });
     }
-    const series = [];
-    for (let ago = 30; ago > 0; ago--) series.push({ t: today - ago * DAY, price: day(ago)?.[0] ?? null });
-    series.push({ t: null, price: now }); // null = now
-    const seen = series.filter((s) => s.price != null).map((s) => s.price), lo = Math.min(...seen), hi = Math.max(...seen);
-    const place = hi > lo ? (now - lo) / (hi - lo) : null; // 0 = at its 30 day low, 1 = at its high
-    rows.push({ place, cats: categoriesOf(item.cls, item.sub), id: item.id, name: item.name, q: item.q, price: now, listed: v.listed, sold: item.sold, change, wasListed, series });
   }
   return rows;
 }
@@ -47,6 +50,17 @@ export function sortRows(rows, get, dir) {
     if (p == null || q == null) return (p == null) - (q == null) || a.name.localeCompare(b.name);
     return (typeof p === 'string' ? p.localeCompare(q) : p - q) * dir || a.name.localeCompare(b.name);
   });
+}
+
+// Finds rows whose name has every typed word. Punctuation is ignored, so "arthas tears" finds Arthas' Tears.
+const plain = (s) => s.toLowerCase().replace(/['\u2018\u2019`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export function searchRows(rows, query) {
+  const q = plain(query), words = q.split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const rank = (n) => (n === q ? 0 : n.startsWith(q) ? 1 : ` ${n}`.includes(` ${q}`) ? 2 : 3);
+  return rows.map((r) => ({ r, n: plain(r.name) })).filter(({ n }) => words.every((w) => n.includes(w)))
+    .map(({ r, n }) => ({ r, k: rank(n) }))
+    .sort((a, b) => a.k - b.k || (b.r.sold ?? 0) - (a.r.sold ?? 0) || a.r.name.localeCompare(b.r.name)).map(({ r }) => r);
 }
 
 export const RANKS = {

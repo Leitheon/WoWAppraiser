@@ -5,7 +5,7 @@ import { parse } from './parse.js';
 import { appraise } from './appraise.js';
 import { prices } from './prices.js';
 import { toHash, fromHash } from './link.js';
-import { openTrends, trendState, setTrendState, onTrendOption } from './trends-page.js';
+import { openTrends, trendState, setTrendState, onTrendOption, setSearch, searchText } from './trends-page.js';
 
 const BASES = { mkt: ['Market value', 'Average of the cheapest 15%'], min: ['Lowest buyout', 'Cheapest one listed'], med: ['Median', 'Middle of all listings'] };
 const COLS = [['name', 'Item'], ['qty', 'Quantity'], ['each', 'Each'], ['total', 'Total'], ['listed', 'Listed', 1], ['sold', 'Sold per day', 1]];
@@ -138,7 +138,7 @@ $('csv').onclick = () => {
 
 // Addresses: #<appraisal> | #appraise | #sellers.<region>.<ruleset>.<faction>.<options> | #changes.<...>
 let view = 'appraise';
-const TITLES = { appraise: '', sellers: 'Top sellers, ', changes: 'Price changes, ' };
+const TITLES = { appraise: '', sellers: 'Top sellers, ', changes: 'Price changes, ', search: 'Search, ' };
 function setView(v) {
   view = v;
   $('appraise').hidden = v !== 'appraise'; $('trends').hidden = v === 'appraise';
@@ -151,17 +151,19 @@ const saveTrendUrl = () => history.replaceState(null, '', '#' + [view, ...Object
 
 async function openFromUrl() {
   const [name, region, realm, faction, ...rest] = location.hash.slice(1).split('.');
-  if (name === 'sellers' || name === 'changes') {
+  if (name === 'sellers' || name === 'changes' || name === 'search') {
     if (validMarket({ region, realm, faction })) {
       $('region').value = region; $('realm').value = realm; $('faction').value = faction;
       setTrendState(name, rest);
     }
     setView(name);
+    $('q').value = name === 'search' ? searchText() : '';
     const loading = openTrends(name);
     saveTrendUrl();
     return loading;
   }
   setView('appraise');
+  $('q').value = '';
   if (name === 'appraise' && data) return; // back from another tab: keep what is on screen
   run++;
   let saved;
@@ -176,7 +178,29 @@ for (const [id, set, first] of [['region', REGIONS, 'us'], ['realm', REALMS, 'pv
   $(id).replaceChildren(...Object.entries(set).map(([k, v]) => new Option(v.label ?? v, k)));
   $(id).value = Object.hasOwn(set, store.get(id) ?? '') ? store.get(id) : first;
 }
-$('market').addEventListener('change', () => {
+// Typing in the search bar opens the results over the current page. Emptying it goes back there.
+let before = { view: 'appraise', hash: '#appraise' }, typing;
+$('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(searchNow, 150); });
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(typing); searchNow(); } });
+function searchNow() {
+  const text = $('q').value.trim();
+  if (text.length < 2) {
+    if (view !== 'search' || text) return;
+    history.pushState(null, '', before.hash);
+    if (before.view === 'appraise') setView('appraise'); else openFromUrl();
+    return;
+  }
+  setSearch(text);
+  if (view !== 'search') {
+    before = { view, hash: location.hash || '#appraise' };
+    history.pushState(null, '', '#search');
+    setView('search'); openTrends('search');
+  }
+  saveTrendUrl();
+}
+
+$('market').addEventListener('change', (e) => {
+  if (e.target.id === 'q') return;
   for (const [k, v] of Object.entries(readMarket())) store.set(k, v);
   if (view !== 'appraise') { openTrends(view); saveTrendUrl(); }
 });
