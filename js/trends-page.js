@@ -2,7 +2,7 @@ import { $, el, money, count, itemLink, priceLink, readMarket } from './dom.js';
 import { REGIONS, REALMS, FACTIONS } from './houses.js';
 import { prices } from './prices.js';
 import { PERIODS, RANKS, buildRows, inCategory, searchRows, sortRows, topSellers, priceChanges } from './trends.js';
-import { vendorDeals, filterDeals } from './vendor.js';
+import { vendorDeals, filterDeals, MAX_WITHIN } from './vendor.js';
 import { categoryMenu, CATEGORY_KEYS } from './categories.js';
 import { coinText } from './math.js';
 
@@ -55,7 +55,9 @@ function sparkline(r) {
 
 const choices = () => ({ period: Number(document.querySelector('[name=period]:checked').value), direction: $('direction').value, minSold: Number($('minSold').value), minPrice: Number($('minPrice').value) });
 
-const dealChoices = () => ({ minProfit: Number($('minProfit').value), unsure: $('unsure').checked });
+const dealChoices = () => ({ minProfit: Number($('minProfit').value), unsure: $('unsure').checked, within: Math.min(MAX_WITHIN, Math.max(0, Number($('within').value) || 0)) });
+const signed = (c) => (c < 0 ? el('span', { className: 'money' }, '\u2212', money(-c)) : money(c));
+const percent = (p) => { const r = Math.abs(p) < 10 ? Math.round(p * 10) / 10 : Math.round(p); return `${r < 0 ? '\u2212' : ''}${Math.abs(r).toLocaleString()}%`; };
 
 const COLUMNS = {
   name: { label: 'Item', get: (r) => r.name, cell: itemLink },
@@ -70,9 +72,9 @@ const DEAL_COLUMNS = {
   name: { ...COLUMNS.name, cell: (r) => (r.unsure ? el('span', {}, itemLink(r), el('small', { textContent: 'Vendor price from Classic, unconfirmed' })) : itemLink(r)) },
   min: { label: 'Lowest price', get: (r) => r.min, cell: (r) => money(r.min) },
   pays: { label: 'Vendor pays', get: (r) => r.pays, cell: (r) => money(r.pays) },
-  profit: { label: 'Profit each', get: (r) => r.profit, cell: (r) => money(r.profit) },
-  margin: { label: 'Profit %', get: (r) => r.margin, cell: (r) => `${Math.round(r.margin).toLocaleString()}%` },
-  under: { label: 'How many', get: (r) => r.under, cell: (r) => (r.half ? `About ${r.under.toLocaleString()}` : '1 or more'), title: 'Units at or below the vendor price' },
+  profit: { label: 'Profit each', get: (r) => r.profit, cell: (r) => signed(r.profit) },
+  margin: { label: 'Profit %', get: (r) => r.margin, cell: (r) => percent(r.margin) },
+  under: { label: 'How many', get: (r) => r.under, cell: (r) => (r.half ? `About ${r.under.toLocaleString()}` : '1 or more'), title: 'Units at or below your price limit' },
   listed: COLUMNS.listed,
   price: { label: 'Market value', get: (r) => r.price, cell: (r) => priceLink(r, r.price) },
 };
@@ -124,6 +126,11 @@ function draw() {
   }));
   $('trendRows').replaceChildren(...list.slice(0, shown).map((r) => el('tr', {}, ...keys.map((k) => el('td', { className: k === sort.key ? 'picked' : '' }, cols[k].cell(r))))));
   $('trendTable').hidden = !list.length;
+  if (view === 'vendor') {
+    const { within } = dealChoices();
+    $('trendTitle').textContent = within ? `Up to ${within}% above vendor price` : 'At or below vendor price';
+    $('trendHint').textContent = `${within ? 'A minus sign means a vendor pays less than the item costs, so selling it to one loses money.' : 'Buy these, sell them to any vendor, keep the difference.'} Prices are up to about an hour old and good deals go fast, so check the price in game before you buy.`;
+  }
   if (view === 'search') $('trendTitle').textContent = `Search: ${query}`;
   $('trendEmpty').textContent = view === 'search'
     ? `Nothing listed in this auction house matches \u201c${query}\u201d. Check the spelling, or try fewer words or another faction.`
@@ -164,7 +171,7 @@ export async function openTrends(which) {
 // What goes in the address, so a view can be shared: the page's options, then category, sort column, direction.
 export function trendState() {
   if (view === 'search') return [encodeURIComponent(query).replace(/\./g, '%2E'), ...(sorts.search ? [sorts.search.key, sorts.search.dir > 0 ? 'up' : 'down'] : [])];
-  const own = view === 'vendor' ? [dealChoices().minProfit, dealChoices().unsure ? 'all' : 'sure'] : view === 'sellers' ? [$('rank').value, $('top').value] : Object.values(choices()), s = sorts[view];
+  const own = view === 'vendor' ? [dealChoices().minProfit, `${dealChoices().unsure ? 'all' : 'sure'}-${String(dealChoices().within).replace('.', '_')}`] : view === 'sellers' ? [$('rank').value, $('top').value] : Object.values(choices()), s = sorts[view];
   return [...own, category, ...(s ? [s.key, s.dir > 0 ? 'up' : 'down'] : [])];
 }
 export function setTrendState(which, values) {
@@ -173,7 +180,7 @@ export function setTrendState(which, values) {
   if (which === 'search') {
     try { query = decodeURIComponent(values[0] ?? '').slice(0, 80); } catch { query = ''; }
     rest = ['all', ...values.slice(1)];
-  } else if (which === 'vendor') { pick($('minProfit'), values[0]); $('unsure').checked = values[1] === 'all'; rest = values.slice(2); }
+  } else if (which === 'vendor') { pick($('minProfit'), values[0]); const [, who, near] = /^(all|sure)(?:-(\d+(?:_\d+)?))?$/.exec(values[1] ?? '') ?? []; $('unsure').checked = who === 'all'; $('within').value = Math.min(MAX_WITHIN, Number((near ?? '0').replace('_', '.'))); rest = values.slice(2); }
   else if (which === 'sellers') { pick($('rank'), values[0]); pick($('top'), values[1]); rest = values.slice(2); }
   else {
     const radio = document.querySelector(`[name=period][value="${Number(values[0])}"]`);
@@ -196,6 +203,8 @@ export function onTrendOption(fn) {
     shown = PAGE; draw(); fn();
   });
 }
+// Typing a percentage updates the list right away.
+$('within').addEventListener('input', () => { shown = PAGE; draw(); changed(); });
 export const searchText = () => query;
 // New words in an open search: no reload, only a new list.
 export function setSearch(text) { query = text; sorts.search = null; shown = PAGE; if (view === 'search') draw(); }

@@ -165,6 +165,7 @@ th[aria-sort] button::after { content: " \2193"; } th[aria-sort=ascending] butto
       <div class="row" id="vendorOptions" hidden>
         <label>Profit each <select id="minProfit"><option value="0" selected>Any</option><option value="1">1c or more</option><option value="100">1s or more</option><option value="1000">10s or more</option><option value="10000">1g or more</option></select></label>
         <label><input type="checkbox" id="unsure">Include unconfirmed vendor prices</label>
+        <label>Up to <input type="number" id="within" min="0" max="100" step="any" value="0" inputmode="decimal">% above vendor price</label>
       </div>
       <div class="row" id="changeOptions">
         <fieldset id="periods" aria-label="Period"></fieldset>
