@@ -127,7 +127,7 @@ function draw() {
   if (view === 'search') $('trendTitle').textContent = `Search: ${query}`;
   $('trendEmpty').textContent = view === 'search'
     ? `Nothing listed in this auction house matches \u201c${query}\u201d. Check the spelling, or try fewer words or another faction.`
-    : view === 'vendor' ? 'Nothing here is at or below its vendor price right now. Try another category, a lower profit, or include unconfirmed prices.'
+    : view === 'vendor' ? 'Nothing matches these filters right now. Try another category, a lower profit, or include unconfirmed prices.'
     : 'Nothing matches. Try a lower limit, another category or another period.';
   $('trendEmpty').hidden = Boolean(list.length);
   $('more').hidden = list.length <= shown;
