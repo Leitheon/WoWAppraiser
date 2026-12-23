@@ -1,4 +1,4 @@
-import { $, store, el, money, count, itemLink, readMarket } from './dom.js';
+import { $, store, el, money, count, itemLink, priceLink, readMarket } from './dom.js';
 import { valueRow, totalOf, coinText } from './math.js';
 import { REGIONS, REALMS, FACTIONS, validMarket } from './houses.js';
 import { parse } from './parse.js';
@@ -50,7 +50,7 @@ function draw() {
     const note = detail(r), none = '\u2013';
     return el('tr', {},
       el('td', {}, itemLink(r), note ? el('small', { textContent: note }) : ''),
-      el('td', { textContent: r.qty.toLocaleString() }), el('td', {}, v.each == null ? none : money(v.each)), el('td', {}, v.total != null ? money(v.total) : none),
+      el('td', { textContent: r.qty.toLocaleString() }), el('td', {}, v.each == null ? none : priceLink(r, v.each)), el('td', {}, v.total != null ? money(v.total) : none),
       el('td', { className: 'extra', textContent: r.listed?.toLocaleString() ?? none }),
       el('td', { className: 'extra', textContent: count(r.sold) }));
   }));

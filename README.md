@@ -26,7 +26,8 @@ A static site: no server, no build step, no keys. The visitor's browser reads pr
 - 24h compares with the same hour yesterday. 7, 14 and 30 days compare the latest price with that day's average.
 - Gear with random endings ("of the Bear") is left out of the two trend pages: the feed has no whole-house history for it.
 - Each browser keeps a house's prices for an hour, as Umbral Market asks.
-- Keep the visible "Data by Umbral Market" link and the item links. Do not resell the data. That is the price of using it.
+- Item names open Wowhead. Prices open the item on Umbral Market.
+- Keep the visible "Data by Umbral Market" link. Do not resell the data. That is the price of using it.
 - Never put a Blizzard client secret in this repository. Everything here is public.
 - Share links hold the list itself after the `#`, so they always show current prices.
 

@@ -1,4 +1,4 @@
-import { $, el, money, count, itemLink, readMarket } from './dom.js';
+import { $, el, money, count, itemLink, priceLink, readMarket } from './dom.js';
 import { REGIONS, REALMS, FACTIONS } from './houses.js';
 import { prices } from './prices.js';
 import { PERIODS, RANKS, buildRows, inCategory, searchRows, sortRows, topSellers, priceChanges } from './trends.js';
@@ -59,7 +59,7 @@ const dealChoices = () => ({ minProfit: Number($('minProfit').value), unsure: $(
 
 const COLUMNS = {
   name: { label: 'Item', get: (r) => r.name, cell: itemLink },
-  price: { label: 'Price', get: (r) => r.price, cell: (r) => money(r.price) },
+  price: { label: 'Price', get: (r) => r.price, cell: (r) => priceLink(r, r.price) },
   sold: { label: 'Sold per day', get: (r) => r.sold, cell: (r) => count(r.sold) },
   gold: { label: 'Gold per day', get: RANKS.gold.of, cell: (r) => (r.sold == null ? '\u2013' : money(wholeGold(r.sold * r.price))) },
   listed: { label: 'Listed', get: (r) => r.listed, cell: (r) => count(r.listed) },
@@ -74,7 +74,7 @@ const DEAL_COLUMNS = {
   margin: { label: 'Profit %', get: (r) => r.margin, cell: (r) => `${Math.round(r.margin).toLocaleString()}%` },
   under: { label: 'How many', get: (r) => r.under, cell: (r) => (r.half ? `About ${r.under.toLocaleString()}` : '1 or more'), title: 'Units at or below the vendor price' },
   listed: COLUMNS.listed,
-  price: { label: 'Market value', get: (r) => r.price, cell: (r) => money(r.price) },
+  price: { label: 'Market value', get: (r) => r.price, cell: (r) => priceLink(r, r.price) },
 };
 const columns = () => (view === 'vendor' ? DEAL_COLUMNS : COLUMNS);
 // null = the page's own order: by the chosen rank, by the size of the change, or by profit
