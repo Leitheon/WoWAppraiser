@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Enter items and amounts, get a rough auction house value. For World of Warcraft: Forever.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://umbralmarket.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https://umbralmarket.com https://gblaku.github.io; img-src data:; base-uri 'none'; form-action 'none'">
 <title>WoW Forever Appraiser</title>
 <style>
 :root {
@@ -99,7 +99,7 @@ h2 { font: 600 26px/1.2 Palatino, "Palatino Linotype", "Book Antiqua", Georgia, 
 th[aria-sort] button::after { content: " \2193"; } th[aria-sort=ascending] button::after { content: " \2191"; }
 #more { margin-top: 14px; }
 @media (max-width: 640px) {
-  nav a { padding: 10px; } #periods { width: 100%; } #periods label { flex: 1; justify-content: center; padding: 0 4px; font-size: 13px; }
+  nav { overflow-x: auto; } nav a { padding: 10px 8px; white-space: nowrap; font-size: 15px; margin-bottom: 0; } #periods { width: 100%; } #periods label { flex: 1; justify-content: center; padding: 0 4px; font-size: 13px; }
   .trend th:first-child, .trend td:first-child { min-width: 120px; max-width: 130px; padding-right: 8px; }
   .wrap { padding: 0 12px 32px; } .panel { padding: 14px; } .total { font-size: 34px; }
   .fields { grid-template-columns: 1fr 1fr; } .fields > :first-child { grid-column: 1 / -1; }
@@ -112,7 +112,7 @@ th[aria-sort] button::after { content: " \2193"; } th[aria-sort=ascending] butto
 <body>
 <div class="wrap">
   <header><a href="./">WoW Forever Appraiser</a><p>What is all this worth?</p></header>
-  <nav aria-label="Pages"><a href="#appraise">Appraise</a><a href="#sellers">Top sellers</a><a href="#changes">Price changes</a></nav>
+  <nav aria-label="Pages"><a href="#appraise">Appraise</a><a href="#sellers">Top sellers</a><a href="#changes">Price changes</a><a href="#vendor">Vendor deals</a></nav>
   <main>
     <div class="panel" id="market">
       <div class="fields">
@@ -162,6 +162,10 @@ th[aria-sort] button::after { content: " \2193"; } th[aria-sort=ascending] butto
       <div class="row opts" id="trendOptions">
       <label>Category <select id="category"><option value="all">All items</option></select></label>
       <div class="row" id="sellerOptions"><label>Rank by <select id="rank"></select></label><label>Show <select id="top"><option value="50">Top 50</option><option value="100" selected>Top 100</option><option value="250">Top 250</option><option value="500">Top 500</option></select></label></div>
+      <div class="row" id="vendorOptions" hidden>
+        <label>Profit each <select id="minProfit"><option value="0" selected>Any</option><option value="1">1c or more</option><option value="100">1s or more</option><option value="1000">10s or more</option><option value="10000">1g or more</option></select></label>
+        <label><input type="checkbox" id="unsure">Include unconfirmed vendor prices</label>
+      </div>
       <div class="row" id="changeOptions">
         <fieldset id="periods" aria-label="Period"></fieldset>
         <div class="row">
@@ -181,7 +185,7 @@ th[aria-sort] button::after { content: " \2193"; } th[aria-sort=ascending] butto
     </section>
   </main>
   <div id="tip" hidden></div>
-  <footer><a href="https://umbralmarket.com/forever">Data by Umbral Market</a>. Not affiliated with Blizzard Entertainment.</footer>
+  <footer><a href="https://umbralmarket.com/forever">Data by Umbral Market</a>. Vendor prices from <a href="https://github.com/gBlaku/wow-forever-kb">wow-forever-kb</a>. Not affiliated with Blizzard Entertainment.</footer>
 </div>
 <script type="module" src="js/app.js"></script>
 </body>

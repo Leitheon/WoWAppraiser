@@ -4,8 +4,11 @@
 import { REALMS } from './houses.js';
 import { normName } from './parse.js';
 import { trimHistory } from './trends.js';
+import { trimVendor } from './vendor.js';
 
 const API = 'https://umbralmarket.com/api/forever/v1';
+// What vendors pay, from an open database of the Forever client's own item tables. Changes only with patches.
+const VENDOR = 'https://gblaku.github.io/wow-forever-kb/api/items.json';
 const TTL = 3600e3;
 const STORE = 'wow-forever-appraiser-prices-v1';
 const memory = new Map(), searches = new Map(), pending = new Map();
@@ -40,15 +43,15 @@ export function indexHouse(body, fetchedAt) {
 async function get(url) {
   let res;
   try { res = await fetch(url, { signal: AbortSignal.timeout(60e3) }); }
-  catch { throw new Error('no answer from Umbral Market'); }
+  catch { throw new Error(`no answer from ${new URL(url).host}`); }
   if (res.status === 429) throw new Error('too many requests, wait a minute');
-  if (!res.ok) throw new Error(`Umbral Market answered with error ${res.status}`);
+  if (!res.ok) throw new Error(`${new URL(url).host} answered with error ${res.status}`);
   return res.json();
 }
 
 // Fresh copy, else download, else the old copy marked stale. "trim" shrinks a download before it is kept.
-async function cached(url, build, trim = (x) => x) {
-  const fresh = (v) => v && Date.now() - v.fetchedAt < TTL;
+async function cached(url, build, trim = (x) => x, ttl = TTL) {
+  const fresh = (v) => v && Date.now() - v.fetchedAt < ttl;
   let value = memory.get(url);
   if (fresh(value)) return value;
   if (!value) {
@@ -72,6 +75,7 @@ export const prices = {
   // Daily prices of every item in one auction house.
   history: ({ region, realm, faction }) => cached(`${API}/history?region=${region}&house=${REALMS[realm].houses[faction]}`,
     (body, fetchedAt) => ({ ...body, fetchedAt }), trimHistory),
+  vendor: () => cached(VENDOR, (body, fetchedAt) => ({ prices: body, fetchedAt }), trimVendor, 24 * TTL),
   // Finds items that are not listed in the chosen house but are in another one.
   async search(name) {
     const key = normName(name);

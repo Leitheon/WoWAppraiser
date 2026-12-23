@@ -136,9 +136,9 @@ $('csv').onclick = () => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-// Addresses: #<appraisal> | #appraise | #sellers.<region>.<ruleset>.<faction>.<options> | #changes.<...>
+// Addresses: #<appraisal> | #appraise | #sellers.<region>.<ruleset>.<faction>.<options> | #changes.<...> | #vendor.<...> | #search.<...>
 let view = 'appraise';
-const TITLES = { appraise: '', sellers: 'Top sellers, ', changes: 'Price changes, ', search: 'Search, ' };
+const TITLES = { appraise: '', sellers: 'Top sellers, ', changes: 'Price changes, ', search: 'Search, ', vendor: 'Vendor deals, ' };
 function setView(v) {
   view = v;
   $('appraise').hidden = v !== 'appraise'; $('trends').hidden = v === 'appraise';
@@ -151,7 +151,7 @@ const saveTrendUrl = () => history.replaceState(null, '', '#' + [view, ...Object
 
 async function openFromUrl() {
   const [name, region, realm, faction, ...rest] = location.hash.slice(1).split('.');
-  if (name === 'sellers' || name === 'changes' || name === 'search') {
+  if (name === 'sellers' || name === 'changes' || name === 'search' || name === 'vendor') {
     if (validMarket({ region, realm, faction })) {
       $('region').value = region; $('realm').value = realm; $('faction').value = faction;
       setTrendState(name, rest);

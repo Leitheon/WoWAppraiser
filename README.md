@@ -17,6 +17,9 @@ A static site: no server, no build step, no keys. The visitor's browser reads pr
 ## Good to know
 
 - Sold per day is TradeSkillMaster's regional average per auction house. Blizzard publishes listings, not sales.
+- Vendor deals lists auctions whose lowest price is at or below what a vendor pays. Vendor prices come from
+  [wow-forever-kb](https://github.com/gBlaku/wow-forever-kb), an open export of the Forever client's item tables, read once a day per browser.
+  Items that client still hides have a Classic price instead. They are marked unconfirmed and off by default.
 - The search bar works from every page and covers everything listed in the chosen auction house, including "of the Bear" gear.
 - Click any column header to sort. Top sellers sorts within the top 50 to 500 for the chosen rank, so odd one-off items stay out.
 - Categories come from Blizzard's item class numbers (`js/categories.js`). Raw fish counts as food, for example.

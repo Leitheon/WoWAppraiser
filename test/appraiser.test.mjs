@@ -7,6 +7,7 @@ import { toHash, fromHash } from '../js/link.js';
 import { valueRow, coinText } from '../js/math.js';
 import { trimHistory, buildRows, topSellers, priceChanges, inCategory, sortRows, searchRows } from '../js/trends.js';
 import { categoriesOf, categoryMenu, CATEGORY_KEYS } from '../js/categories.js';
+import { trimVendor, vendorDeals, filterDeals } from '../js/vendor.js';
 import { FIELDS, ROWS, find } from './sample.mjs';
 
 const has = (line, name, qty) => assert.ok(parse(line).entries[0].candidates.some((c) => c.name === name && c.qty === qty), line);
@@ -80,4 +81,18 @@ test('search', () => {
   const names = (l) => l.map((name) => ({ name, sold: 1 }));
   assert.deepEqual(searchRows(names(['Thick Leather', 'Heavy Leather Ball', 'Leather Ball', 'Leather']), 'leather')[0].name, 'Leather');
   assert.equal(searchRows(names(["Arthas' Tears"]), 'arthas tears').length, 1);
+});
+
+test('vendor deals', () => {
+  const filler = Array.from({ length: 5000 }, (_, i) => ({ id: 500000 + i, sell_price_copper: 1 }));
+  const vendor = trimVendor([...filler, { id: 2770, sell_price_copper: 130 }, { id: 4306, sell_price_copper: 179 }, { id: 7443, sell_price_copper: 4500, estimated: 1 }, { id: 13468 }]);
+  const all = vendorDeals(indexHouse({ fields: FIELDS, rows: ROWS, updated: 1797962400 }, 1), vendor);
+  const ore = by({ rows: all }, 'Copper Ore');
+  assert.deepEqual([ore.min, ore.pays, ore.profit, ore.half, ore.under], [119, 130, 11, false, 1], 'median 148 is above 130');
+  assert.ok(!by({ rows: all }, 'Silk Cloth'), 'one copper above the vendor price is not a deal');
+  const bear = by({ rows: all }, 'Sentinel Gloves of the Bear');
+  assert.deepEqual([bear.profit, bear.half, bear.unsure], [0, true, true], 'equal prices count');
+  assert.deepEqual(filterDeals(all, { minProfit: 0, unsure: false }).map((r) => r.name), ['Copper Ore']);
+  assert.equal(filterDeals(all, { minProfit: 1, unsure: true }).length, 1);
+  assert.throws(() => trimVendor([{ id: 1, sell_price_copper: 5 }]));
 });

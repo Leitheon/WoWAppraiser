@@ -2,6 +2,7 @@ import { $, el, money, count, itemLink, readMarket } from './dom.js';
 import { REGIONS, REALMS, FACTIONS } from './houses.js';
 import { prices } from './prices.js';
 import { PERIODS, RANKS, buildRows, inCategory, searchRows, sortRows, topSellers, priceChanges } from './trends.js';
+import { vendorDeals, filterDeals } from './vendor.js';
 import { categoryMenu, CATEGORY_KEYS } from './categories.js';
 import { coinText } from './math.js';
 
@@ -54,6 +55,8 @@ function sparkline(r) {
 
 const choices = () => ({ period: Number(document.querySelector('[name=period]:checked').value), direction: $('direction').value, minSold: Number($('minSold').value), minPrice: Number($('minPrice').value) });
 
+const dealChoices = () => ({ minProfit: Number($('minProfit').value), unsure: $('unsure').checked });
+
 const COLUMNS = {
   name: { label: 'Item', get: (r) => r.name, cell: itemLink },
   price: { label: 'Price', get: (r) => r.price, cell: (r) => money(r.price) },
@@ -63,14 +66,26 @@ const COLUMNS = {
   ...Object.fromEntries(PERIODS.map((p) => [`d${p}`, { label: p === 1 ? '24h' : `${p}d`, get: (r) => r.change[p], cell: (r) => change(r.change[p]) }])),
   chart: { label: '30 day price', get: (r) => r.place, cell: sparkline, title: 'Sort by how close the price is to its 30 day high' },
 };
-// null = the page's own order: by the chosen rank, or by the size of the change
-const sorts = { sellers: null, changes: null, search: null };
+const DEAL_COLUMNS = {
+  name: { ...COLUMNS.name, cell: (r) => (r.unsure ? el('span', {}, itemLink(r), el('small', { textContent: 'Vendor price from Classic, unconfirmed' })) : itemLink(r)) },
+  min: { label: 'Lowest price', get: (r) => r.min, cell: (r) => money(r.min) },
+  pays: { label: 'Vendor pays', get: (r) => r.pays, cell: (r) => money(r.pays) },
+  profit: { label: 'Profit each', get: (r) => r.profit, cell: (r) => money(r.profit) },
+  margin: { label: 'Profit %', get: (r) => r.margin, cell: (r) => `${Math.round(r.margin).toLocaleString()}%` },
+  under: { label: 'How many', get: (r) => r.under, cell: (r) => (r.half ? `About ${r.under.toLocaleString()}` : '1 or more'), title: 'Units at or below the vendor price' },
+  listed: COLUMNS.listed,
+  price: { label: 'Market value', get: (r) => r.price, cell: (r) => money(r.price) },
+};
+const columns = () => (view === 'vendor' ? DEAL_COLUMNS : COLUMNS);
+// null = the page's own order: by the chosen rank, by the size of the change, or by profit
+const sorts = { sellers: null, changes: null, search: null, vendor: null };
 let category = 'all', query = '';
 
 function shownSort() {
   if (sorts[view]) return sorts[view];
   if (view === 'search') return { key: null, dir: 0 }; // best match first
   if (view === 'sellers') return { key: $('rank').value, dir: -1 };
+  if (view === 'vendor') return { key: 'profit', dir: -1 };
   const { period, direction } = choices();
   return { key: `d${period}`, dir: { all: 0, up: -1, down: 1 }[direction] }; // 0 = rises and falls mixed
 }
@@ -97,21 +112,22 @@ function draw() {
   $('tip').hidden = true;
   if (!rows) return;
   const pool = inCategory(rows, category), sort = shownSort();
-  let list = view === 'search' ? searchRows(rows, query) : view === 'sellers' ? topSellers(pool, $('rank').value).slice(0, Number($('top').value)) : priceChanges(pool, choices());
-  if (sorts[view]) list = sortRows(list, COLUMNS[sort.key].get, sort.dir);
-  const keys = Object.keys(COLUMNS).filter((k) => k !== 'gold' || view !== 'changes');
+  let list = view === 'vendor' ? filterDeals(pool, dealChoices()) : view === 'search' ? searchRows(rows, query) : view === 'sellers' ? topSellers(pool, $('rank').value).slice(0, Number($('top').value)) : priceChanges(pool, choices());
+  if (sorts[view]) list = sortRows(list, columns()[sort.key].get, sort.dir);
+  const cols = columns(), keys = Object.keys(cols).filter((k) => k !== 'gold' || view !== 'changes');
   $('trendHead').replaceChildren(...keys.map((k) => {
-    const { label, title = '' } = COLUMNS[k], button = el('button', { type: 'button', textContent: label, title, onclick: () => sortBy(k) });
+    const { label, title = '' } = cols[k], button = el('button', { type: 'button', textContent: label, title, onclick: () => sortBy(k) });
     button.dataset.key = k;
     const th = el('th', { scope: 'col', className: k === sort.key ? 'picked' : '' }, button);
     if (k === sort.key && sort.dir) th.setAttribute('aria-sort', sort.dir > 0 ? 'ascending' : 'descending');
     return th;
   }));
-  $('trendRows').replaceChildren(...list.slice(0, shown).map((r) => el('tr', {}, ...keys.map((k) => el('td', { className: k === sort.key ? 'picked' : '' }, COLUMNS[k].cell(r))))));
+  $('trendRows').replaceChildren(...list.slice(0, shown).map((r) => el('tr', {}, ...keys.map((k) => el('td', { className: k === sort.key ? 'picked' : '' }, cols[k].cell(r))))));
   $('trendTable').hidden = !list.length;
   if (view === 'search') $('trendTitle').textContent = `Search: ${query}`;
   $('trendEmpty').textContent = view === 'search'
     ? `Nothing listed in this auction house matches \u201c${query}\u201d. Check the spelling, or try fewer words or another faction.`
+    : view === 'vendor' ? 'Nothing here is at or below its vendor price right now. Try another category, a lower profit, or include unconfirmed prices.'
     : 'Nothing matches. Try a lower limit, another category or another period.';
   $('trendEmpty').hidden = Boolean(list.length);
   $('more').hidden = list.length <= shown;
@@ -120,10 +136,12 @@ function draw() {
 export async function openTrends(which) {
   const mine = ++run, market = readMarket();
   view = which; shown = PAGE; rows = null;
-  $('trendTitle').textContent = { sellers: 'Top sellers', changes: 'Biggest price changes', search: `Search: ${query}` }[which];
+  $('trendTitle').textContent = { sellers: 'Top sellers', changes: 'Biggest price changes', search: `Search: ${query}`, vendor: 'At or below vendor price' }[which];
   $('trendOptions').hidden = which === 'search';
-  $('sellerOptions').hidden = which !== 'sellers'; $('changeOptions').hidden = which !== 'changes';
-  $('trendHint').textContent = which === 'search'
+  $('sellerOptions').hidden = which !== 'sellers'; $('changeOptions').hidden = which !== 'changes'; $('vendorOptions').hidden = which !== 'vendor';
+  $('trendHint').textContent = which === 'vendor'
+    ? 'Buy these, sell them to any vendor, keep the difference. Prices are up to about an hour old and good deals go fast, so check the price in game before you buy.'
+    : which === 'search'
     ? 'Everything listed in this auction house, at market value. Gear with random endings, such as \u201cof the Bear\u201d, has no sales or older prices.'
     : which === 'sellers'
     ? 'Sold per day is a regional average per auction house, because Blizzard does not publish sales for each server. Prices and listings are from this one.'
@@ -131,9 +149,9 @@ export async function openTrends(which) {
   $('trendTable').hidden = $('trendEmpty').hidden = $('more').hidden = $('trendError').hidden = true;
   $('trendSub').textContent = 'Loading prices\u2026';
   try {
-    const [house, history] = await Promise.all([prices.load(market), prices.history(market)]);
+    const [house, history] = await Promise.all([prices.load(market), which === 'vendor' ? prices.vendor() : prices.history(market)]);
     if (mine !== run) return;
-    rows = buildRows(house, history, which === 'search');
+    rows = which === 'vendor' ? vendorDeals(house, history.prices) : buildRows(house, history, which === 'search');
     const when = new Date(house.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     $('trendSub').textContent = `${REGIONS[market.region]} ${REALMS[market.realm].label}, ${FACTIONS[market.faction].label} auction house. Prices from ${when}.${house.stale || history.stale ? ' The source is not answering, so this is the last saved copy.' : ''}`;
     drawCategories(); draw();
@@ -146,7 +164,7 @@ export async function openTrends(which) {
 // What goes in the address, so a view can be shared: the page's options, then category, sort column, direction.
 export function trendState() {
   if (view === 'search') return [encodeURIComponent(query).replace(/\./g, '%2E'), ...(sorts.search ? [sorts.search.key, sorts.search.dir > 0 ? 'up' : 'down'] : [])];
-  const own = view === 'sellers' ? [$('rank').value, $('top').value] : Object.values(choices()), s = sorts[view];
+  const own = view === 'vendor' ? [dealChoices().minProfit, dealChoices().unsure ? 'all' : 'sure'] : view === 'sellers' ? [$('rank').value, $('top').value] : Object.values(choices()), s = sorts[view];
   return [...own, category, ...(s ? [s.key, s.dir > 0 ? 'up' : 'down'] : [])];
 }
 export function setTrendState(which, values) {
@@ -155,7 +173,8 @@ export function setTrendState(which, values) {
   if (which === 'search') {
     try { query = decodeURIComponent(values[0] ?? '').slice(0, 80); } catch { query = ''; }
     rest = ['all', ...values.slice(1)];
-  } else if (which === 'sellers') { pick($('rank'), values[0]); pick($('top'), values[1]); rest = values.slice(2); }
+  } else if (which === 'vendor') { pick($('minProfit'), values[0]); $('unsure').checked = values[1] === 'all'; rest = values.slice(2); }
+  else if (which === 'sellers') { pick($('rank'), values[0]); pick($('top'), values[1]); rest = values.slice(2); }
   else {
     const radio = document.querySelector(`[name=period][value="${Number(values[0])}"]`);
     if (radio) radio.checked = true;
@@ -163,7 +182,7 @@ export function setTrendState(which, values) {
     rest = values.slice(4);
   }
   if (which !== 'search') category = CATEGORY_KEYS.has(rest[0]) ? rest[0] : 'all';
-  sorts[which] = Object.hasOwn(COLUMNS, rest[1] ?? '') ? { key: rest[1], dir: rest[2] === 'up' ? 1 : -1 } : null;
+  sorts[which] = Object.hasOwn(which === 'vendor' ? DEAL_COLUMNS : COLUMNS, rest[1] ?? '') ? { key: rest[1], dir: rest[2] === 'up' ? 1 : -1 } : null;
 }
 
 $('rank').replaceChildren(...Object.entries(RANKS).map(([k, r]) => new Option(r.label, k)));
